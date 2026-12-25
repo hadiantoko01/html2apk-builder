@@ -1,0 +1,11 @@
+{
+  "appId": "com.minifire.v9",
+  "appName": "Mini Fire V9",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
