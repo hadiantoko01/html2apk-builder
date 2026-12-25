@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML to APK Builder - Gratis & Tanpa Watermark</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 24px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+    h1 { font-size: 22px; color: #facc15; margin-bottom: 6px; text-align: center; }
+    .subtitle { font-size: 12px; color: #94a3b8; text-align: center; margin-bottom: 20px; line-height: 1.4; }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 12px; font-weight: bold; color: #cbd5e1; margin-bottom: 5px; }
+    input[type="text"], input[type="password"], input[type="file"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    input[type="file"] { padding: 8px; font-size: 13px; cursor: pointer; }
+    .row { display: flex; gap: 10px; }
+    .row .form-group { flex: 1; }
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #facc15;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: transform 0.1s, background 0.2s;
+    }
+    button:hover { background: #eab308; }
+    button:active { transform: scale(0.98); }
+    button:disabled { background: #64748b; cursor: not-allowed; }
+    #status {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      line-height: 1.5;
+    }
+    .status-loading { background: #1e3a8a; color: #bfdbfe; border: 1px solid #3b82f6; }
+    .status-success { background: #14532d; color: #bbf7d0; border: 1px solid #22c55e; }
+    .status-error { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }
+    .btn-link {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 8px 14px;
+      background: #22c55e;
+      color: #052e16;
+      text-decoration: none;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .note { font-size: 11px; color: #64748b; margin-top: 14px; text-align: center; line-height: 1.4; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>⚡ HTML to APK Builder</h1>
+    <p class="subtitle">Ubah file HTML game/web menjadi APK Android<br><b>Fullscreen • Tanpa Header • Tanpa Watermark</b></p>
+
+    <div class="row">
+      <div class="form-group">
+        <label>Username GitHub</label>
+        <input type="text" id="ghUser" placeholder="contoh: hadiantoko" />
+      </div>
+      <div class="form-group">
+        <label>Nama Repository</label>
+        <input type="text" id="ghRepo" value="html2apk-builder" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>GitHub Token (PAT)</label>
+      <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxx" />
+    </div>
+
+    <div class="row">
+      <div class="form-group">
+        <label>Nama Aplikasi</label>
+        <input type="text" id="appName" value="Mini Fire V9" />
+      </div>
+      <div class="form-group">
+        <label>Package Name</label>
+        <input type="text" id="appId" value="com.minifire.v9" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>File Game (index.html)</label>
+      <input type="file" id="htmlFile" accept=".html,.htm" />
+    </div>
+
+    <button id="btnBuild" onclick="startBuild()">🚀 BUAT APK SEKARANG</button>
+
+    <div id="status"></div>
+    <p class="note">Token hanya digunakan langsung di browser Anda untuk mengirim file ke GitHub Actions Anda sendiri (tidak disimpan di server mana pun).</p>
+  </div>
+
+  <script>
+    function showStatus(msg, type) {
+      const box = document.getElementById('status');
+      box.className = `status-${type}`;
+      box.innerHTML = msg;
+      box.style.display = 'block';
+    }
+
+    function toBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    async function githubRequest(url, token, options = {}) {
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || `HTTP Error ${res.status}`);
+      }
+      return res.json();
+    }
+
+    async function uploadFile(user, repo, token, path, content, message) {
+      const apiUrl = `https://api.github.com/repos/${user}/${repo}/contents/${path}`;
+      let sha = undefined;
+      try {
+        const existing = await githubRequest(apiUrl, token);
+        sha = existing.sha;
+      } catch (e) {
+        // File belum ada, abaikan
+      }
+      return githubRequest(apiUrl, token, {
+        method: 'PUT',
+        body: JSON.stringify({
+          message,
+          content: toBase64(content),
+          ...(sha ? { sha } : {})
+        })
+      });
+    }
+
+    async function startBuild() {
+      const user = document.getElementById('ghUser').value.trim();
+      const repo = document.getElementById('ghRepo').value.trim();
+      const token = document.getElementById('ghToken').value.trim();
+      const appName = document.getElementById('appName').value.trim() || 'My HTML App';
+      const appId = document.getElementById('appId').value.trim() || 'com.html.app';
+      const fileInput = document.getElementById('htmlFile');
+      const btn = document.getElementById('btnBuild');
+
+      if (!user || !repo || !token) {
+        showStatus('⚠️ Harap isi <b>Username GitHub</b>, <b>Nama Repository</b>, dan <b>GitHub Token</b>.', 'error');
+        return;
+      }
+      if (!fileInput.files.length) {
+        showStatus('⚠️ Harap pilih file <b>.html</b> terlebih dahulu.', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      showStatus('⏳ Membaca file HTML dan mengirim ke GitHub...', 'loading');
+
+      try {
+        const htmlContent = await fileInput.files[0].text();
+
+        const capConfig = JSON.stringify({
+          appId,
+          appName,
+          webDir: 'www',
+          bundledWebRuntime: false,
+          android: {
+            allowMixedContent: true,
+            captureInput: true,
+            webContentsDebuggingEnabled: false
+          }
+        }, null, 2);
+
+        showStatus('⏳ Memperbarui <code>capacitor.config.json</code>...', 'loading');
+        await uploadFile(user, repo, token, 'capacitor.config.json', capConfig, `Update config for ${appName}`);
+
+        showStatus('⏳ Mengunggah <code>www/index.html</code> (memicu build APK)...', 'loading');
+        await uploadFile(user, repo, token, 'www/index.html', htmlContent, `Upload game HTML for ${appName}`);
+
+        const actionsUrl = `https://github.com/${user}/${repo}/actions`;
+        showStatus(
+          `✅ <b>Berhasil dikirim!</b><br>GitHub Actions sedang merakit APK <b>${appName}</b> (sekitar 2–3 menit).<br><a class="btn-link" href="${actionsUrl}" target="_blank">Buka Tab Actions &amp; Unduh APK</a>`,
+          'success'
+        );
+      } catch (err) {
+        showStatus(`❌ <b>Gagal:</b> ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
