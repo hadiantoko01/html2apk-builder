@@ -40,6 +40,21 @@
     input[type="file"] { padding: 8px; font-size: 13px; cursor: pointer; }
     .row { display: flex; gap: 10px; }
     .row .form-group { flex: 1; }
+    .icon-preview-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    #iconPreview {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid #475569;
+      display: none;
+    }
+    #iconHint { font-size: 11px; color: #94a3b8; }
     button {
       width: 100%;
       padding: 12px;
@@ -115,6 +130,24 @@
     </div>
 
     <div class="form-group">
+      <label>Orientasi Layar</label>
+      <select id="orientation">
+        <option value="sensorLandscape" selected>Landscape (Mendatar - Cocok untuk Game)</option>
+        <option value="portrait">Portrait (Tegak - Cocok untuk Aplikasi)</option>
+        <option value="unspecified">Otomatis (Ikuti Posisi HP)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Upload Ikon Aplikasi (Opsional, PNG/JPG)</label>
+      <input type="file" id="iconFile" accept="image/png,image/jpeg" />
+      <div class="icon-preview-box">
+        <img id="iconPreview" alt="Preview Ikon" />
+        <span id="iconHint">Disarankan gambar persegi 512×512 px</span>
+      </div>
+    </div>
+
+    <div class="form-group">
       <label>File Game (index.html)</label>
       <input type="file" id="htmlFile" accept=".html,.htm" />
     </div>
@@ -126,6 +159,25 @@
   </div>
 
   <script>
+    // Preview gambar ikon saat dipilih
+    document.getElementById('iconFile').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      const preview = document.getElementById('iconPreview');
+      const hint = document.getElementById('iconHint');
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          preview.src = ev.target.result;
+          preview.style.display = 'block';
+          hint.textContent = `${file.name} siap diunggah`;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        preview.style.display = 'none';
+        hint.textContent = 'Disarankan gambar persegi 512×512 px';
+      }
+    });
+
     function showStatus(msg, type) {
       const box = document.getElementById('status');
       box.className = `status-${type}`;
@@ -133,11 +185,23 @@
       box.style.display = 'block';
     }
 
-    function toBase64(str) {
+    function textToBase64(str) {
       const bytes = new TextEncoder().encode(str);
       let binary = '';
       for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
       return btoa(binary);
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const base64 = reader.result.split(',')[1];
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
     }
 
     async function githubRequest(url, token, options = {}) {
@@ -157,20 +221,20 @@
       return res.json();
     }
 
-    async function uploadFile(user, repo, token, path, content, message) {
+    async function uploadBase64File(user, repo, token, path, base64Content, message) {
       const apiUrl = `https://api.github.com/repos/${user}/${repo}/contents/${path}`;
       let sha = undefined;
       try {
         const existing = await githubRequest(apiUrl, token);
         sha = existing.sha;
       } catch (e) {
-        // File belum ada, abaikan
+        // File belum ada
       }
       return githubRequest(apiUrl, token, {
         method: 'PUT',
         body: JSON.stringify({
           message,
-          content: toBase64(content),
+          content: base64Content,
           ...(sha ? { sha } : {})
         })
       });
@@ -182,29 +246,37 @@
       const token = document.getElementById('ghToken').value.trim();
       const appName = document.getElementById('appName').value.trim() || 'My HTML App';
       const appId = document.getElementById('appId').value.trim() || 'com.html.app';
-      const fileInput = document.getElementById('htmlFile');
+      const orientation = document.getElementById('orientation').value;
+      const htmlInput = document.getElementById('htmlFile');
+      const iconInput = document.getElementById('iconFile');
       const btn = document.getElementById('btnBuild');
 
       if (!user || !repo || !token) {
         showStatus('⚠️ Harap isi <b>Username GitHub</b>, <b>Nama Repository</b>, dan <b>GitHub Token</b>.', 'error');
         return;
       }
-      if (!fileInput.files.length) {
+      if (!htmlInput.files.length) {
         showStatus('⚠️ Harap pilih file <b>.html</b> terlebih dahulu.', 'error');
         return;
       }
 
       btn.disabled = true;
-      showStatus('⏳ Membaca file HTML dan mengirim ke GitHub...', 'loading');
 
       try {
-        const htmlContent = await fileInput.files[0].text();
+        // 1. Jika pengguna memilih ikon, unggah ke resources/icon.png
+        if (iconInput.files.length) {
+          showStatus('⏳ Mengunggah ikon ke <code>resources/icon.png</code>...', 'loading');
+          const iconBase64 = await fileToBase64(iconInput.files[0]);
+          await uploadBase64File(user, repo, token, 'resources/icon.png', iconBase64, `Update icon for ${appName}`);
+        }
 
+        // 2. Simpan konfigurasi + orientasi ke capacitor.config.json
         const capConfig = JSON.stringify({
           appId,
           appName,
           webDir: 'www',
           bundledWebRuntime: false,
+          orientation,
           android: {
             allowMixedContent: true,
             captureInput: true,
@@ -213,10 +285,12 @@
         }, null, 2);
 
         showStatus('⏳ Memperbarui <code>capacitor.config.json</code>...', 'loading');
-        await uploadFile(user, repo, token, 'capacitor.config.json', capConfig, `Update config for ${appName}`);
+        await uploadBase64File(user, repo, token, 'capacitor.config.json', textToBase64(capConfig), `Update config for ${appName}`);
 
+        // 3. Unggah file HTML game ke www/index.html (memicu GitHub Actions)
         showStatus('⏳ Mengunggah <code>www/index.html</code> (memicu build APK)...', 'loading');
-        await uploadFile(user, repo, token, 'www/index.html', htmlContent, `Upload game HTML for ${appName}`);
+        const htmlContent = await htmlInput.files[0].text();
+        await uploadBase64File(user, repo, token, 'www/index.html', textToBase64(htmlContent), `Upload game HTML for ${appName}`);
 
         const actionsUrl = `https://github.com/${user}/${repo}/actions`;
         showStatus(
