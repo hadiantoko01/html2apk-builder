@@ -3,35 +3,48 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mini Fire V9 - Tactical 2.5D</title>
+    <title>Mini Fire V10 - Explosive 2.5D</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
         body { background: #111; overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; color: white; position: fixed; width: 100%; height: 100%; }
         canvas { display: block; width: 100%; height: 100%; }
 
+        #damage-vignette {
+            position: absolute; inset: 0; pointer-events: none; opacity: 0;
+            box-shadow: inset 0 0 65px 28px rgba(255, 25, 25, 0.85);
+            transition: opacity 0.08s linear;
+        }
+
         #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
         .top-bar {
-            display: flex; gap: 6px; padding: 8px 10px;
-            font-size: 12px; font-weight: bold; text-shadow: 1px 1px 3px black;
+            display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 10px;
+            max-width: calc(100% - 115px); align-items: center;
+            font-size: 11px; font-weight: bold; text-shadow: 1px 1px 3px black;
         }
         .badge {
-            background: rgba(0, 0, 0, 0.65); padding: 4px 8px; border-radius: 6px;
-            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(0, 0, 0, 0.65); padding: 4px 7px; border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.25); white-space: nowrap;
         }
         .squad-badge { border-color: #00e5ff; color: #00e5ff; }
-        #biome-badge { position: absolute; top: 38px; left: 10px; font-size: 10px; color: #ffcc00; }
-        #diff-badge { position: absolute; top: 38px; left: 118px; font-size: 10px; color: #ff9f43; }
+        .biome-badge { font-size: 10px; color: #ffcc00; }
+        .diff-badge { font-size: 10px; color: #ff6b6b; border-color: rgba(255, 107, 107, 0.6); }
+        .toggle-btn {
+            pointer-events: auto; cursor: pointer; font-size: 12px;
+            background: rgba(0, 0, 0, 0.68); padding: 3px 6px; border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.35); color: #fff;
+        }
+        .toggle-btn.off { opacity: 0.45; }
 
         #kill-feed {
             position: absolute; top: 115px; right: 8px; width: 205px;
             display: flex; flex-direction: column; gap: 3px; align-items: flex-end;
         }
         .kf-item {
-            background: rgba(0, 0, 0, 0.68); border-right: 3px solid #ffcc00;
+            background: rgba(0, 0, 0, 0.7); border-right: 3px solid #ffcc00;
             padding: 3px 7px; border-radius: 4px; font-size: 10px; font-weight: bold;
         }
         #zone-warning {
-            position: absolute; top: 42px; left: 50%; transform: translateX(-50%);
+            position: absolute; top: 44px; left: 50%; transform: translateX(-50%);
             background: rgba(255, 0, 0, 0.85); padding: 4px 12px; border-radius: 6px;
             font-weight: bold; font-size: 11px; display: none; animation: blink 1s infinite;
         }
@@ -46,6 +59,7 @@
         .slot {
             background: rgba(0, 0, 0, 0.72); border: 1.5px solid rgba(255,255,255,0.35);
             padding: 4px 7px; border-radius: 6px; font-size: 10px; font-weight: bold; color: #ccc;
+            cursor: pointer;
         }
         .slot.active { border-color: #ffcc00; background: rgba(255, 204, 0, 0.3); color: #fff; }
         .slot.special { border-color: #ff9f43; color: #ffbe76; }
@@ -72,7 +86,7 @@
             background: rgba(0, 0, 0, 0.55); border: 2px solid rgba(255,255,255,0.65);
             color: #fff; font-weight: bold; display: flex; flex-direction: column;
             align-items: center; justify-content: center; text-align: center;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.5); cursor: pointer;
         }
         .action-btn:active { transform: scale(0.92); background: rgba(255, 204, 0, 0.45); }
         .action-btn span { font-size: 9px; line-height: 1; margin-top: 1px; }
@@ -89,39 +103,40 @@
         #btn-prone { bottom: 170px; right: 86px; width: 44px; height: 44px; font-size: 13px; }
 
         #btn-interact {
-            position: absolute; bottom: 88px; left: 50%; transform: translateX(-50%);
+            position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%);
             pointer-events: auto; padding: 8px 18px; border-radius: 20px;
-            background: rgba(255, 204, 0, 0.9); color: #111; font-weight: bold; font-size: 13px;
+            background: rgba(255, 204, 0, 0.92); color: #111; font-weight: bold; font-size: 13px;
             border: 2px solid #fff; display: none;
         }
 
         #overlay {
-            position: absolute; inset: 0; background: rgba(0, 0, 0, 0.92);
+            position: absolute; inset: 0; background: rgba(0, 0, 0, 0.93);
             display: flex; flex-direction: column; justify-content: center; align-items: center;
             z-index: 20; text-align: center; padding: 12px;
         }
-        #overlay h1 { font-size: 25px; color: #ffcc00; margin-bottom: 4px; text-shadow: 0 0 12px #ff6600; }
-        #overlay p { font-size: 11px; margin-bottom: 10px; color: #ddd; max-width: 560px; line-height: 1.4; }
+        #overlay h1 { font-size: 24px; color: #ffcc00; margin-bottom: 4px; text-shadow: 0 0 12px #ff4500; }
+        #overlay p { font-size: 11px; margin-bottom: 10px; color: #ddd; max-width: 580px; line-height: 1.45; }
         .select-row { display: flex; gap: 8px; margin-bottom: 10px; justify-content: center; flex-wrap: wrap; }
         .char-card, .diff-card {
             background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25);
             border-radius: 8px; padding: 6px 10px; cursor: pointer;
         }
         .char-card { width: 100px; }
-        .diff-card { width: 96px; font-size: 11px; font-weight: bold; color: #eee; }
+        .diff-card { width: 112px; font-size: 11px; font-weight: bold; color: #eee; }
         .char-card.selected, .diff-card.selected { border-color: #ffcc00; background: rgba(255, 204, 0, 0.24); }
         .char-dot { width: 20px; height: 20px; border-radius: 50%; margin: 0 auto 4px; border: 2px solid #fff; }
         .char-card h3 { font-size: 12px; color: #fff; }
-        .char-card small, .diff-card small { font-size: 9px; color: #ccc; display: block; font-weight: normal; }
+        .char-card small, .diff-card small { font-size: 9px; color: #ccc; display: block; font-weight: normal; margin-top: 2px; }
         #btn-start {
-            padding: 10px 30px; font-size: 16px; font-weight: bold; color: #111;
-            background: #ffcc00; border: none; border-radius: 8px; margin-top: 4px;
+            padding: 10px 32px; font-size: 16px; font-weight: bold; color: #111;
+            background: #ffcc00; border: none; border-radius: 8px; margin-top: 4px; cursor: pointer;
         }
     </style>
 </head>
 <body>
 
 <canvas id="gameCanvas"></canvas>
+<div id="damage-vignette"></div>
 
 <div id="hud">
     <div class="top-bar">
@@ -129,15 +144,17 @@
         <div class="badge squad-badge">🛡️ <span id="squad-count">4</span>/4</div>
         <div class="badge">☠️ <span id="kill-count">0</span></div>
         <div class="badge">👑 <span id="boss-count">4</span></div>
+        <div class="badge biome-badge" id="biome-badge">🌲 Hutan</div>
+        <div class="badge diff-badge" id="diff-badge">NORMAL</div>
+        <button class="toggle-btn" id="btn-sound" title="Suara">🔊</button>
+        <button class="toggle-btn" id="btn-vib" title="Getaran">📳</button>
     </div>
-    <div class="badge" id="biome-badge">🌲 Hutan</div>
-    <div class="badge" id="diff-badge">NORMAL</div>
     <div id="kill-feed"></div>
     <div id="zone-warning">⚠️ DI LUAR ZONA AMAN!</div>
 
     <div class="center-status">
         <div class="weapon-slots" id="weapon-slots"></div>
-        <div class="ammo-line">🔫 <span id="ammo-count">15</span> / <span id="reserve-ammo">150</span> | <span id="stance-text">BERDIRI</span></div>
+        <div class="ammo-line">🔫 <span id="ammo-count">15</span> / <span id="reserve-ammo">160</span> | <span id="stance-text">BERDIRI</span></div>
         <div class="armor-container"><div id="armor-fill"></div></div>
         <div class="hp-container">
             <div id="hp-fill"></div>
@@ -159,14 +176,15 @@
 </div>
 
 <div id="overlay">
-    <h1 id="overlay-title">MINI FIRE V9: STRONGHOLD</h1>
+    <h1 id="overlay-title">MINI FIRE V10: EXPLOSIVE</h1>
     <p id="overlay-desc">
-        Serbu <b>4 Markas Bot (💀)</b> yang dijaga <b>Heavy &amp; Boss 👑</b> untuk merebut senjata khusus: <b>RPG-7, BARRETT, PLASMA</b>!
+        Tantangan <b>2×–3× lebih sulit</b>! Waspadai <b>Ranjau Darat</b> &amp; ledakkan <b>Drum Peledak</b> secara berantai.<br>
+        Serbu <b>4 Markas Bot (💀)</b> untuk merebut <b>RPG-7 (Asap!), BARRETT, &amp; PLASMA</b> — lengkap dengan audio &amp; getaran sinkron!
     </p>
     <div class="select-row" id="diff-select">
-        <div class="diff-card" data-diff="easy">MUDAH<small>Bot 80% HP</small></div>
-        <div class="diff-card selected" data-diff="normal">NORMAL<small>Seimbang</small></div>
-        <div class="diff-card" data-diff="hard">SULIT<small>Bot 130% HP</small></div>
+        <div class="diff-card selected" data-diff="normal">NORMAL<small>HP 1.2× | Dmg 1.5×</small></div>
+        <div class="diff-card" data-diff="hard">SULIT (2×)<small>HP 1.8× | Bot Granat/RPG</small></div>
+        <div class="diff-card" data-diff="extreme">EKSTREM (3×)<small>HP 2.5× | Dmg 3× Ganas</small></div>
     </div>
     <div class="select-row" id="char-select">
         <div class="char-card selected" data-char="0">
@@ -189,63 +207,164 @@
 </div>
 
 <script>
-// ================= AUDIO =================
+// ================= AUDIO, GETARAN (HAPTIC) & SCREEN SHAKE =================
 let audioCtx = null;
+let noiseBuffer = null;
+let soundEnabled = true;
+let vibEnabled = true;
+let lastVibTime = 0;
+let shakeMag = 0;
+let damageFlash = 0;
+
 function initAudio() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-}
-function playGunSound(weaponName) {
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-    const isHeavy = (weaponName === 'AWM' || weaponName === 'M1887' || weaponName === 'BARRETT' || weaponName === 'RPG7');
-    const dur = isHeavy ? 0.3 : 0.1;
-    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
-    const out = buf.getChannelData(0);
-    for (let i = 0; i < out.length; i++) out[i] = Math.random() * 2 - 1;
-    const noise = audioCtx.createBufferSource(); noise.buffer = buf;
-    const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass';
-    if (weaponName === 'PLASMA') {
-        osc.type = 'sine'; osc.frequency.setValueAtTime(760, now);
-        osc.frequency.exponentialRampToValueAtTime(190, now + dur);
-        filter.frequency.setValueAtTime(2400, now);
-        gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
-    } else if (isHeavy) {
-        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(weaponName === 'RPG7' ? 110 : 145, now);
-        osc.frequency.exponentialRampToValueAtTime(25, now + dur);
-        filter.frequency.setValueAtTime(1800, now);
-        gain.gain.setValueAtTime(0.32, now); gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
-    } else {
-        osc.type = 'square'; osc.frequency.setValueAtTime(180, now);
-        osc.frequency.exponentialRampToValueAtTime(55, now + dur);
-        filter.frequency.setValueAtTime(1600, now);
-        gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
-    }
-    osc.connect(gain); noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(now); noise.start(now); osc.stop(now + dur); noise.stop(now + dur);
-}
-function playExplosionSound() {
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime, dur = 0.6;
-    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
-    const out = buf.getChannelData(0);
-    for (let i = 0; i < out.length; i++) out[i] = (Math.random() * 2 - 1) * (1 - i / out.length);
-    const noise = audioCtx.createBufferSource(); noise.buffer = buf;
-    const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.setValueAtTime(600, now);
-    const gain = audioCtx.createGain(); gain.gain.setValueAtTime(0.5, now); gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
-    noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-    noise.start(now); noise.stop(now + dur);
-}
-function playBeep(freq, dur, vol = 0.14, type = 'sine') {
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-    osc.type = type; osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(vol, now); gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
-    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + dur);
+    try {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            // Buat 1 noise buffer reusable agar hemat memori RAM 3 GB
+            noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.7, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
 }
 
-// ================= PENGATURAN, BIOMA & KESULITAN =================
+function vibrate(pattern, force = false) {
+    if (!vibEnabled || !navigator.vibrate) return;
+    const now = performance.now();
+    if (!force && now - lastVibTime < 45) return;
+    lastVibTime = now;
+    try { navigator.vibrate(pattern); } catch (e) {}
+}
+
+function addShake(amount) {
+    if (amount > shakeMag) shakeMag = Math.min(13, amount);
+}
+
+function playGunSound(weaponName, isPlayer = false, dist = 0) {
+    const distFactor = isPlayer ? 1 : Math.max(0, 1 - dist / 820);
+    if (isPlayer) {
+        if (weaponName === 'RPG7') { vibrate(42, true); addShake(5.2); }
+        else if (weaponName === 'AWM' || weaponName === 'BARRETT' || weaponName === 'M1887') { vibrate(50, true); addShake(4.4); }
+        else if (weaponName === 'PLASMA') { vibrate(18); addShake(2.0); }
+        else { vibrate(16); addShake(1.6); }
+    }
+    if (!soundEnabled || !audioCtx || !noiseBuffer || distFactor < 0.05) return;
+    try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        const isHeavy = (weaponName === 'AWM' || weaponName === 'M1887' || weaponName === 'BARRETT' || weaponName === 'RPG7');
+        const dur = weaponName === 'RPG7' ? 0.38 : (isHeavy ? 0.28 : 0.095);
+        const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuffer;
+        const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass';
+
+        if (weaponName === 'PLASMA') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(840, now);
+            osc.frequency.exponentialRampToValueAtTime(170, now + dur);
+            filter.frequency.setValueAtTime(2600, now);
+            gain.gain.setValueAtTime(0.18 * distFactor, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+        } else if (weaponName === 'RPG7') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(115, now);
+            osc.frequency.exponentialRampToValueAtTime(32, now + dur);
+            filter.frequency.setValueAtTime(950, now);
+            gain.gain.setValueAtTime(0.32 * distFactor, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+        } else if (isHeavy) {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(26, now + dur);
+            filter.frequency.setValueAtTime(1850, now);
+            gain.gain.setValueAtTime(0.3 * distFactor, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+        } else {
+            osc.type = 'square'; osc.frequency.setValueAtTime(weaponName === 'MP5' ? 210 : 175, now);
+            osc.frequency.exponentialRampToValueAtTime(52, now + dur);
+            filter.frequency.setValueAtTime(1600, now);
+            gain.gain.setValueAtTime(0.14 * distFactor, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+        }
+        osc.connect(gain); noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); noise.start(now); osc.stop(now + dur); noise.stop(now + dur);
+    } catch (e) {}
+}
+
+function playExplosionSound(dist = 0) {
+    const df = Math.max(0, 1 - dist / 1050);
+    if (df > 0.12) {
+        addShake(9.5 * df);
+        if (df > 0.25) vibrate([80, 30, 120], true);
+    }
+    if (!soundEnabled || !audioCtx || !noiseBuffer || df < 0.05) return;
+    try {
+        const now = audioCtx.currentTime, dur = 0.65;
+        const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuffer;
+        const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(750, now); filter.frequency.exponentialRampToValueAtTime(110, now + dur);
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.55 * df, now); ng.gain.exponentialRampToValueAtTime(0.01, now + dur);
+        noise.connect(filter); filter.connect(ng); ng.connect(audioCtx.destination);
+
+        // Sub-bass dentuman
+        const osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(24, now + 0.42);
+        og.gain.setValueAtTime(0.5 * df, now); og.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+        osc.connect(og); og.connect(audioCtx.destination);
+        noise.start(now); osc.start(now); noise.stop(now + dur); osc.stop(now + 0.46);
+    } catch (e) {}
+}
+
+function playHitPlayerSound() {
+    vibrate([50, 30, 50], true);
+    addShake(4.2);
+    damageFlash = Math.min(1, damageFlash + 0.65);
+    if (!soundEnabled || !audioCtx) return;
+    try {
+        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+        gain.gain.setValueAtTime(0.28, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.16);
+    } catch (e) {}
+}
+
+function playHeadshotSound(isBoss = false) {
+    vibrate([30, 40, 30], true);
+    if (!soundEnabled || !audioCtx) return;
+    try {
+        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isBoss ? 1200 : 980, now);
+        osc.frequency.exponentialRampToValueAtTime(isBoss ? 1850 : 1480, now + 0.12);
+        gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.15);
+    } catch (e) {}
+}
+
+function playBeep(freq, dur, vol = 0.14, type = 'sine', vibMs = 0) {
+    if (vibMs > 0) vibrate(vibMs);
+    if (!soundEnabled || !audioCtx) return;
+    try {
+        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now); gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + dur);
+    } catch (e) {}
+}
+
+document.getElementById('btn-sound').addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    const b = document.getElementById('btn-sound');
+    b.innerText = soundEnabled ? '🔊' : '🔇'; b.classList.toggle('off', !soundEnabled);
+});
+document.getElementById('btn-vib').addEventListener('click', () => {
+    vibEnabled = !vibEnabled;
+    const b = document.getElementById('btn-vib');
+    b.innerText = vibEnabled ? '📳' : '📴'; b.classList.toggle('off', !vibEnabled);
+    if (vibEnabled) vibrate(25, true);
+});
+
+// ================= PENGATURAN, BIOMA & KESULITAN (2x - 3x) =================
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
@@ -254,7 +373,11 @@ resize(); window.addEventListener('resize', resize);
 const WORLD_SIZE = 8800;
 const HALF_WORLD = WORLD_SIZE / 2;
 const CULL_PAD = 190;
+const MAX_PARTICLES = 50; // Batas partikel aman untuk HP RAM 3 GB
+
 let gameRunning = false;
+let gameSessionId = 0;
+let frameTick = 0;
 let selectedCharIdx = 0;
 let selectedDiff = 'normal';
 let joyVec = { x: 0, y: 0 };
@@ -262,9 +385,9 @@ let firing = false;
 let reviving = false;
 
 const DIFFICULTIES = {
-    easy:   { label: 'MUDAH',  hpMult: 0.8, dmgMult: 0.72, fireMult: 1.35, heavyBonus: 0 },
-    normal: { label: 'NORMAL', hpMult: 1.0, dmgMult: 1.0,  fireMult: 1.0,  heavyBonus: 3 },
-    hard:   { label: 'SULIT',  hpMult: 1.3, dmgMult: 1.35, fireMult: 0.8,  heavyBonus: 7 }
+    normal:  { label: 'NORMAL',      hpMult: 1.2, dmgMult: 1.5, bulletSpdMult: 1.2,  fireMult: 0.85, heavyBonus: 4,  botGrenade: false, botRpg: false, lootCount: 100, medkitMaxProb: 0.64 },
+    hard:    { label: 'SULIT 2×',    hpMult: 1.8, dmgMult: 2.2, bulletSpdMult: 1.35, fireMult: 0.65, heavyBonus: 8,  botGrenade: true,  botRpg: true,  lootCount: 82,  medkitMaxProb: 0.59 },
+    extreme: { label: 'EKSTREM 3×',  hpMult: 2.5, dmgMult: 3.0, bulletSpdMult: 1.5,  fireMult: 0.50, heavyBonus: 12, botGrenade: true,  botRpg: true,  lootCount: 68,  medkitMaxProb: 0.56 }
 };
 
 function getBiome(x, y) {
@@ -295,8 +418,7 @@ const WEAPONS = {
     M1887:   { name: 'M1887',   damage: 24,  fireRate: 32, speed: 16, magSize: 2,  range: 26, color: '#5c3a21', len: 25, width: 7, reloadTime: 1100, pellets: 5, spread: 0.22,  special: false },
     AWM:     { name: 'AWM',     damage: 115, fireRate: 44, speed: 30, magSize: 5,  range: 110,color: '#2e6b3e', len: 38, width: 5, reloadTime: 1300, pellets: 1, spread: 0.005, special: false },
     GROZA:   { name: 'GROZA',   damage: 42,  fireRate: 6,  speed: 22, magSize: 35, range: 74, color: '#6c5ce7', len: 30, width: 6, reloadTime: 800,  pellets: 1, spread: 0.02,  special: false },
-    // 3 SENJATA KHUSUS ANTI-BOSS
-    RPG7:    { name: 'RPG7',    damage: 185, fireRate: 58, speed: 13, magSize: 3,  range: 75, color: '#556b2f', len: 36, width: 9, reloadTime: 1600, pellets: 1, spread: 0.01,  special: true, explosive: true },
+    RPG7:    { name: 'RPG7',    damage: 185, fireRate: 58, speed: 13, magSize: 3,  range: 80, color: '#556b2f', len: 36, width: 9, reloadTime: 1600, pellets: 1, spread: 0.01,  special: true, explosive: true },
     BARRETT: { name: 'BARRETT', damage: 170, fireRate: 46, speed: 34, magSize: 6,  range: 125,color: '#d35400', len: 42, width: 7, reloadTime: 1400, pellets: 1, spread: 0.002, special: true, antiArmor: true },
     PLASMA:  { name: 'PLASMA',  damage: 38,  fireRate: 4,  speed: 24, magSize: 80, range: 78, color: '#00d2ff', len: 31, width: 8, reloadTime: 1100, pellets: 1, spread: 0.025, special: true }
 };
@@ -304,13 +426,13 @@ const LOOTABLE_WEAPONS = ['AK47', 'M4A1', 'SCAR', 'MP5', 'M1887', 'AWM'];
 const SPECIAL_WEAPONS = ['RPG7', 'BARRETT', 'PLASMA'];
 
 const BOT_CLASSES = {
-    scout:  { label: '',        hp: 90,  radius: 17, speed: 3.1, shirt: '#7f8c8d', dmg: 10, fireCd: 42, weapon: 'MP5' },
-    heavy:  { label: 'HEAVY',   hp: 240, radius: 22, speed: 2.1, shirt: '#222222', dmg: 15, fireCd: 26, weapon: 'AK47' },
-    sniper: { label: 'SNIPER',  hp: 100, radius: 17, speed: 2.5, shirt: '#1e5631', dmg: 26, fireCd: 72, weapon: 'AWM' },
-    boss:   { label: '👑 BOSS', hp: 460, radius: 26, speed: 2.4, shirt: '#c0392b', dmg: 20, fireCd: 22, weapon: 'GROZA' }
+    scout:  { label: '',        hp: 90,  radius: 17, speed: 3.2, shirt: '#7f8c8d', dmg: 10, fireCd: 42, weapon: 'MP5' },
+    heavy:  { label: 'HEAVY',   hp: 240, radius: 22, speed: 2.2, shirt: '#222222', dmg: 15, fireCd: 27, weapon: 'AK47' },
+    sniper: { label: 'SNIPER',  hp: 100, radius: 17, speed: 2.6, shirt: '#1e5631', dmg: 25, fireCd: 72, weapon: 'AWM' },
+    boss:   { label: '👑 BOSS', hp: 460, radius: 26, speed: 2.5, shirt: '#c0392b', dmg: 19, fireCd: 24, weapon: 'GROZA' }
 };
 
-let player, teammates, enemies, bullets, grenades, explosions, loots, deathBoxes, airdrops, obstacles, houses, strongholds, walls, glooWalls, vehicles, floatingTexts, muzzleFlashes, killFeed, zone, kills, airdropTimer;
+let player, teammates, enemies, bullets, grenades, explosions, particles, loots, deathBoxes, airdrops, obstacles, houses, strongholds, walls, drums, mines, glooWalls, vehicles, floatingTexts, muzzleFlashes, hitIndicators, killFeed, zone, kills, headshots, airdropTimer;
 
 document.querySelectorAll('.char-card').forEach(card => {
     card.addEventListener('click', () => {
@@ -333,6 +455,19 @@ function addKillFeed(text, color = '#ffcc00') {
     document.getElementById('kill-feed').innerHTML = killFeed.map(k => `<div class="kf-item" style="border-right-color:${k.color}">${k.text}</div>`).join('');
 }
 
+function addParticle(x, y, vx, vy, r, grow, color, life) {
+    if (particles.length >= MAX_PARTICLES) particles.shift();
+    particles.push({ x, y, vx, vy, r, grow, color, life, maxLife: life });
+}
+
+function createDrum(x, y) {
+    drums.push({ x, y, radius: 16, hp: 35, maxHp: 35, exploded: false, fuse: 0, hitFlash: 0 });
+}
+
+function createMine(x, y) {
+    mines.push({ x, y, radius: 11, triggered: false, exploded: false, fuse: 0, blinkOffset: Math.random() * 60 });
+}
+
 function createHouse(cx, cy, w = 220, h = 170) {
     const t = 16, doorW = 68;
     const x1 = cx - w / 2, y1 = cy - h / 2, x2 = cx + w / 2, y2 = cy + h / 2;
@@ -346,31 +481,36 @@ function createHouse(cx, cy, w = 220, h = 170) {
     walls.push({ x: x2 - sideW, y: y2 - t, w: sideW, h: t, color: BIOME_INFO[house.biome].wall, top: '#6f6257' });
     loots.push({ x: cx - 40, y: cy, radius: 16, type: 'weapon', weaponKey: LOOTABLE_WEAPONS[Math.floor(Math.random() * LOOTABLE_WEAPONS.length)] });
     loots.push({ x: cx + 40, y: cy - 15, radius: 13, type: Math.random() < 0.5 ? 'medkit' : 'armor' });
+    // Drum peledak strategis di samping pintu rumah
+    createDrum(cx - doorW / 2 - 36, y2 + 28);
+    if (Math.random() < 0.55) createMine(cx + doorW / 2 + 42, y2 + 32);
 }
 
-function spawnEnemy(ex, ey, botType = 'scout', guardPos = null) {
+function spawnEnemy(ex, ey, botType = 'scout', guardId = null, guardPos = null) {
     const cfg = BOT_CLASSES[botType];
     const diff = DIFFICULTIES[selectedDiff];
     const hp = Math.round(cfg.hp * diff.hpMult);
     enemies.push({
         x: ex, y: ey, name: botType === 'boss' ? 'BOSS' : `${botType.toUpperCase()}_${enemies.length + 1}`,
-        botType, guardPos, radius: cfg.radius, speed: cfg.speed,
+        botType, guardId, guardPos, alerted: false, alertTimer: 0,
+        radius: cfg.radius, speed: cfg.speed,
         hp, maxHp: hp, dmg: Math.round(cfg.dmg * diff.dmgMult),
-        baseFireCd: Math.round(cfg.fireCd * diff.fireMult),
-        angle: Math.random() * Math.PI * 2, fireCooldown: 30 + Math.random() * 40,
+        bulletSpd: (botType === 'sniper' ? 18 : 11.5) * diff.bulletSpdMult,
+        baseFireCd: Math.max(11, Math.round(cfg.fireCd * diff.fireMult)),
+        specialCd: 190 + Math.random() * 190,
+        angle: Math.random() * Math.PI * 2, fireCooldown: 28 + Math.random() * 35,
         moveTimer: 0, dirX: 0, dirY: 0, strafeDir: Math.random() < 0.5 ? 1 : -1,
-        hasGloo: (botType === 'heavy' || botType === 'boss' || Math.random() < 0.4),
+        hasGloo: (botType === 'heavy' || botType === 'boss' || Math.random() < 0.45),
         weaponKey: cfg.weapon, shirtColor: cfg.shirt
     });
 }
 
-function createStronghold(cx, cy, name) {
+function createStronghold(cx, cy, name, id) {
     const size = 340, half = size / 2, t = 20, gate = 100;
-    const sh = { cx, cy, size, name, biome: getBiome(cx, cy) };
+    const sh = { id, cx, cy, size, name, biome: getBiome(cx, cy) };
     strongholds.push(sh);
     const side = (size - gate) / 2;
     const wc = '#8c7853', wt = '#5c4e36';
-    // Tembok benteng / karung pasir dengan 4 pintu gerbang
     walls.push({ x: cx - half, y: cy - half, w: side, h: t, color: wc, top: wt });
     walls.push({ x: cx + gate / 2, y: cy - half, w: side, h: t, color: wc, top: wt });
     walls.push({ x: cx - half, y: cy + half - t, w: side, h: t, color: wc, top: wt });
@@ -380,19 +520,34 @@ function createStronghold(cx, cy, name) {
     walls.push({ x: cx + half - t, y: cy - half, w: t, h: side, color: wc, top: wt });
     walls.push({ x: cx + half - t, y: cy + gate / 2, w: t, h: side, color: wc, top: wt });
 
-    // Penjaga Markas: 1 Boss + 1 Heavy + 2 Scout + 1 Sniper
-    spawnEnemy(cx, cy, 'boss', { x: cx, y: cy });
-    spawnEnemy(cx - 80, cy - 60, 'heavy', { x: cx, y: cy });
-    spawnEnemy(cx + 85, cy - 55, 'sniper', { x: cx, y: cy });
-    spawnEnemy(cx - 65, cy + 75, 'scout', { x: cx, y: cy });
-    spawnEnemy(cx + 65, cy + 75, 'scout', { x: cx, y: cy });
+    // Penjaga Markas: 1 Boss + 1 Heavy + 1 Sniper + 2 Scout
+    spawnEnemy(cx, cy, 'boss', id, { x: cx, y: cy });
+    spawnEnemy(cx - 80, cy - 60, 'heavy', id, { x: cx, y: cy });
+    spawnEnemy(cx + 85, cy - 55, 'sniper', id, { x: cx, y: cy });
+    spawnEnemy(cx - 65, cy + 75, 'scout', id, { x: cx, y: cy });
+    spawnEnemy(cx + 65, cy + 75, 'scout', id, { x: cx, y: cy });
 
-    // Bonus 1 senjata khusus tergeletak di tengah markas
+    // 4 Drum peledak di dekat gerbang markas (bisa memicu reaksi berantai!)
+    createDrum(cx - 58, cy - half + 32);
+    createDrum(cx + 58, cy - half + 32);
+    createDrum(cx - half + 34, cy + 56);
+    createDrum(cx + half - 34, cy - 56);
+    // Drum pasangan untuk chain reaction di dekat Boss
+    createDrum(cx + 95, cy + 30);
+    createDrum(cx + 128, cy + 48);
+
+    // 4 Ranjau darat di luar gerbang markas
+    createMine(cx, cy - half - 46);
+    createMine(cx, cy + half + 46);
+    createMine(cx - half - 46, cy);
+    createMine(cx + half + 46, cy);
+
     loots.push({ x: cx, y: cy + 45, radius: 17, type: 'weapon', weaponKey: SPECIAL_WEAPONS[Math.floor(Math.random() * SPECIAL_WEAPONS.length)] });
 }
 
 function initGame() {
     initAudio();
+    gameSessionId++;
     const char = CHARACTERS[selectedCharIdx];
     const diff = DIFFICULTIES[selectedDiff];
     player = {
@@ -403,20 +558,27 @@ function initGame() {
         ammoMap: { USP: 15 }, reserveAmmo: 160, grenades: 3, glooWalls: 5,
         medkits: 3, fireCooldown: 0, reloading: false, vehicle: null
     };
-    kills = 0; airdropTimer = 850;
-    bullets = []; grenades = []; explosions = []; teammates = []; enemies = [];
-    loots = []; deathBoxes = []; airdrops = []; obstacles = []; houses = []; strongholds = []; walls = []; glooWalls = [];
-    vehicles = []; floatingTexts = []; muzzleFlashes = []; killFeed = [];
-    zone = { x: HALF_WORLD, y: HALF_WORLD, radius: 5800, minRadius: 280, shrinkSpeed: 0.42 };
+    kills = 0; headshots = 0; airdropTimer = 850;
+    shakeMag = 0; damageFlash = 0; frameTick = 0;
+    joyVec = { x: 0, y: 0 }; joyKnob.style.transform = 'translate(0px, 0px)';
+    firing = false; reviving = false;
+    bullets = []; grenades = []; explosions = []; particles = []; teammates = []; enemies = [];
+    loots = []; deathBoxes = []; airdrops = []; obstacles = []; houses = []; strongholds = [];
+    walls = []; drums = []; mines = []; glooWalls = []; vehicles = [];
+    floatingTexts = []; muzzleFlashes = []; hitIndicators = []; killFeed = [];
+    zone = { x: HALF_WORLD, y: HALF_WORLD, radius: 5800, minRadius: 280, shrinkSpeed: 0.44 };
 
-    // 4 Markas Bot di 4 bioma
-    createStronghold(2100, 2100, 'Markas Salju');
-    createStronghold(6700, 2100, 'Markas Gurun');
-    createStronghold(2100, 6700, 'Markas Hutan');
-    createStronghold(6700, 6700, 'Markas Sabana');
+    createStronghold(2100, 2100, 'Markas Salju', 1);
+    createStronghold(6700, 2100, 'Markas Gurun', 2);
+    createStronghold(2100, 6700, 'Markas Hutan', 3);
+    createStronghold(6700, 6700, 'Markas Sabana', 4);
 
-    // 1 rumah dekat titik awal + 22 rumah lain
-    createHouse(player.x + 240, player.y - 160, 230, 175);
+    // Rumah pertama dekat titik awal (sudah termasuk drum & ranjau di luar)
+    createHouse(player.x + 250, player.y - 190, 230, 175);
+    // Sepasang drum demo berantai agar bisa langsung dicoba pemain
+    createDrum(player.x + 150, player.y - 68);
+    createDrum(player.x + 188, player.y - 52);
+
     for (let i = 0; i < 22; i++) {
         let hx, hy, ok = false;
         for (let attempt = 0; attempt < 25; attempt++) {
@@ -428,9 +590,19 @@ function initGame() {
         if (ok) createHouse(hx, hy, 200 + Math.random() * 45, 160 + Math.random() * 30);
     }
 
+    // Drum & ranjau tambahan di area terbuka (aman dari titik awal)
+    for (let i = 0; i < 16; i++) {
+        let dx = 400 + Math.random() * (WORLD_SIZE - 800), dy = 400 + Math.random() * (WORLD_SIZE - 800);
+        if (Math.hypot(dx - player.x, dy - player.y) > 360) createDrum(dx, dy);
+    }
+    for (let i = 0; i < 18; i++) {
+        let mx = 400 + Math.random() * (WORLD_SIZE - 800), my = 400 + Math.random() * (WORLD_SIZE - 800);
+        if (Math.hypot(mx - player.x, my - player.y) > 360) createMine(mx, my);
+    }
+
     const squadData = [
         { dx: -240, dy: -150, name: 'Budi', weapon: 'M4A1', color: '#00a8ff' },
-        { dx: 260,  dy: 120,  name: 'Raka', weapon: 'AK47', color: '#0097e6' },
+        { dx: 260,  dy: 140,  name: 'Raka', weapon: 'AK47', color: '#0097e6' },
         { dx: -40,  dy: 260,  name: 'Dina', weapon: 'MP5',  color: '#00d2d3' }
     ];
     for (let s of squadData) {
@@ -443,18 +615,17 @@ function initGame() {
         });
     }
 
-    for (let i = 0; i < 210; i++) {
+    for (let i = 0; i < 205; i++) {
         let ox = Math.random() * (WORLD_SIZE - 400) + 200, oy = Math.random() * (WORLD_SIZE - 400) + 200;
         if (houses.some(h => ox > h.x - 70 && ox < h.x + h.w + 70 && oy > h.y - 70 && oy < h.y + h.h + 90)) continue;
-        if (strongholds.some(s => Math.abs(ox - s.cx) < s.size / 2 + 70 && Math.abs(oy - s.cy) < s.size / 2 + 70)) continue;
+        if (strongholds.some(s => Math.abs(ox - s.cx) < s.size / 2 + 80 && Math.abs(oy - s.cy) < s.size / 2 + 80)) continue;
         obstacles.push({ x: ox, y: oy, radius: 28 + Math.random() * 28, type: Math.random() > 0.38 ? 'tree' : 'rock', biome: getBiome(ox, oy), height: 36 + Math.random() * 24 });
     }
 
-    const lootCount = selectedDiff === 'easy' ? 145 : 115;
-    for (let i = 0; i < lootCount; i++) spawnLoot();
-    for (let i = 0; i < 75; i++) spawnWeaponLoot();
+    for (let i = 0; i < diff.lootCount; i++) spawnLoot();
+    for (let i = 0; i < 72; i++) spawnWeaponLoot();
     loots.push({ x: player.x + 85, y: player.y - 20, radius: 16, type: 'weapon', weaponKey: 'AK47' });
-    loots.push({ x: player.x - 85, y: player.y - 20, radius: 16, type: 'weapon', weaponKey: 'M1887' });
+    loots.push({ x: player.x - 85, y: player.y - 20, radius: 16, type: 'weapon', weaponKey: 'RPG7' });
 
     const vTypes = [
         { name: 'SPORT', color: '#e74c3c', w: 72, h: 36, speed: 12.2 },
@@ -465,16 +636,15 @@ function initGame() {
         const t = vTypes[i % vTypes.length];
         vehicles.push({ x: Math.random() * (WORLD_SIZE - 600) + 300, y: Math.random() * (WORLD_SIZE - 600) + 300, angle: Math.random() * Math.PI * 2, type: t.name, color: t.color, w: t.w, h: t.h, maxSpeed: t.speed, speed: 0 });
     }
-    vehicles.push({ x: player.x + 140, y: player.y + 110, angle: 0, type: 'SPORT', color: '#e74c3c', w: 72, h: 36, maxSpeed: 12.2, speed: 0 });
+    vehicles.push({ x: player.x + 145, y: player.y + 120, angle: 0, type: 'SPORT', color: '#e74c3c', w: 72, h: 36, maxSpeed: 12.2, speed: 0 });
 
-    // Bot acak di luar markas
     for (let i = 0; i < 30; i++) {
         let ex, ey;
         do {
             ex = Math.random() * (WORLD_SIZE - 500) + 250; ey = Math.random() * (WORLD_SIZE - 500) + 250;
-        } while (Math.hypot(ex - player.x, ey - player.y) < 460);
-        let type = i < diff.heavyBonus ? 'heavy' : (Math.random() < 0.2 ? 'sniper' : 'scout');
-        spawnEnemy(ex, ey, type, null);
+        } while (Math.hypot(ex - player.x, ey - player.y) < 480);
+        let type = i < diff.heavyBonus ? 'heavy' : (Math.random() < 0.25 ? 'sniper' : 'scout');
+        spawnEnemy(ex, ey, type, null, null);
     }
 
     spawnAirdrop();
@@ -483,6 +653,7 @@ function initGame() {
     document.getElementById('diff-badge').innerText = diff.label;
     renderWeaponSlots();
     updateUI();
+    playBeep(520, 0.14, 0.16, 'triangle', 25);
 }
 
 function spawnAirdrop() {
@@ -495,8 +666,9 @@ function spawnAirdrop() {
     addKillFeed('📦 AIRDROP SPESIAL JATUH!', '#ff9f43');
 }
 function spawnLoot() {
+    const diff = DIFFICULTIES[selectedDiff];
     let r = Math.random();
-    let type = r < 0.34 ? 'ammo' : (r < 0.52 ? 'gloo' : (r < 0.7 ? 'medkit' : (r < 0.85 ? 'grenade' : 'armor')));
+    let type = r < 0.34 ? 'ammo' : (r < 0.50 ? 'gloo' : (r < diff.medkitMaxProb ? 'medkit' : (r < 0.85 ? 'grenade' : 'armor')));
     loots.push({ x: Math.random() * (WORLD_SIZE - 400) + 200, y: Math.random() * (WORLD_SIZE - 400) + 200, radius: 13, type });
 }
 function spawnWeaponLoot() {
@@ -508,9 +680,9 @@ function dropDeathBox(enemy) {
         x: enemy.x, y: enemy.y, isGold: isBoss,
         weaponKey: isBoss ? SPECIAL_WEAPONS[Math.floor(Math.random() * SPECIAL_WEAPONS.length)] : enemy.weaponKey,
         ammo: isBoss ? 80 : 40,
-        medkits: isBoss ? 3 : (Math.random() < 0.6 ? 1 : 0),
-        glooWalls: isBoss ? 4 : (Math.random() < 0.5 ? 1 : 0),
-        grenades: isBoss ? 2 : (Math.random() < 0.45 ? 1 : 0)
+        medkits: isBoss ? 3 : (Math.random() < 0.5 ? 1 : 0),
+        glooWalls: isBoss ? 4 : (Math.random() < 0.45 ? 1 : 0),
+        grenades: isBoss ? 2 : (Math.random() < 0.4 ? 1 : 0)
     });
 }
 
@@ -527,60 +699,75 @@ function renderWeaponSlots() {
 }
 function switchWeapon(idx) {
     if (idx < 0 || idx >= player.inventory.length || player.activeSlot === idx || player.reloading) return;
-    player.activeSlot = idx; playBeep(520, 0.05, 0.1, 'triangle'); renderWeaponSlots(); updateUI();
+    player.activeSlot = idx; playBeep(520, 0.05, 0.1, 'triangle', 12); renderWeaponSlots(); updateUI();
 }
 function setStance(s) {
     if (!gameRunning || player.vehicle) return;
     player.stance = (player.stance === s) ? 'stand' : s;
     player.radius = player.stance === 'prone' ? 11 : (player.stance === 'crouch' ? 14 : 18);
     document.getElementById('stance-text').innerText = player.stance === 'prone' ? 'TIARAP' : (player.stance === 'crouch' ? 'JONGKOK' : 'BERDIRI');
-    playBeep(300, 0.04, 0.08);
+    playBeep(300, 0.04, 0.08, 'sine', 12);
 }
 function placeGlooWall(x, y, angle, isPlayer = true) {
     if (isPlayer) {
         if (!gameRunning || player.glooWalls <= 0 || player.vehicle) return;
-        player.glooWalls--; playBeep(180, 0.14, 0.2, 'sawtooth'); updateUI();
+        player.glooWalls--; playBeep(240, 0.12, 0.18, 'triangle', 16); updateUI();
     }
-    glooWalls.push({ x: x + Math.cos(angle) * 58, y: y + Math.sin(angle) * 58, angle: angle + Math.PI / 2, width: 90, thickness: 16, hp: 250 });
+    glooWalls.push({ x: x + Math.cos(angle) * 58, y: y + Math.sin(angle) * 58, angle: angle + Math.PI / 2, width: 90, thickness: 16, hp: 260 });
 }
-function throwGrenade() {
-    if (!gameRunning || player.grenades <= 0 || player.vehicle) return;
-    player.grenades--;
-    grenades.push({ x: player.x + Math.cos(player.angle) * 20, y: player.y + Math.sin(player.angle) * 20, vx: Math.cos(player.angle) * 11, vy: Math.sin(player.angle) * 11, timer: 72 });
-    playBeep(360, 0.08, 0.15, 'triangle'); updateUI();
+function throwGrenade(fromEntity = null, targetX = 0, targetY = 0) {
+    if (!fromEntity) {
+        if (!gameRunning || player.grenades <= 0 || player.vehicle) return;
+        player.grenades--;
+        grenades.push({ x: player.x + Math.cos(player.angle) * 20, y: player.y + Math.sin(player.angle) * 20, vx: Math.cos(player.angle) * 11, vy: Math.sin(player.angle) * 11, timer: 68, owner: 'player' });
+        playBeep(360, 0.08, 0.15, 'triangle', 16); updateUI();
+    } else {
+        const ang = Math.atan2(targetY - fromEntity.y, targetX - fromEntity.x);
+        const dist = Math.min(340, Math.hypot(targetX - fromEntity.x, targetY - fromEntity.y));
+        const spd = Math.max(5.5, dist / 28);
+        grenades.push({ x: fromEntity.x + Math.cos(ang) * 20, y: fromEntity.y + Math.sin(ang) * 20, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, timer: 65, owner: 'enemy' });
+        if (Math.hypot(fromEntity.x - player.x, fromEntity.y - player.y) < 600) playBeep(300, 0.08, 0.12, 'sawtooth');
+    }
 }
 function reload() {
     if (!gameRunning) return;
     const key = player.inventory[player.activeSlot], w = WEAPONS[key];
     if (player.reloading || player.ammoMap[key] === w.magSize || player.reserveAmmo <= 0) return;
-    player.reloading = true; playBeep(400, 0.08, 0.12); updateUI();
+    player.reloading = true; playBeep(400, 0.08, 0.12, 'sine', 12); updateUI();
+    const runId = gameSessionId;
     setTimeout(() => {
-        if (!player) return;
+        if (!player || gameSessionId !== runId || !gameRunning) return;
         let taken = Math.min(w.magSize - player.ammoMap[key], player.reserveAmmo);
         player.ammoMap[key] += taken; player.reserveAmmo -= taken; player.reloading = false;
-        playBeep(650, 0.08, 0.12); updateUI();
+        playBeep(680, 0.08, 0.14, 'triangle', 15); updateUI();
     }, w.reloadTime);
 }
 function useMedkit() {
     if (!gameRunning || player.medkits <= 0 || player.hp >= player.maxHp) return;
     player.medkits--; player.hp = Math.min(player.maxHp, player.hp + 85);
     addFloatingText(player.x, player.y - 32, '+85 HP', '#4cd964', 16);
-    playBeep(580, 0.2, 0.18, 'sine'); updateUI();
+    playBeep(580, 0.18, 0.18, 'sine', 16); updateUI();
 }
 function toggleVehicle() {
     if (player.vehicle) {
-        player.x = player.vehicle.x + Math.cos(player.vehicle.angle + Math.PI / 2) * 48;
-        player.y = player.vehicle.y + Math.sin(player.vehicle.angle + Math.PI / 2) * 48;
+        player.x = player.vehicle.x + Math.cos(player.vehicle.angle + Math.PI / 2) * 50;
+        player.y = player.vehicle.y + Math.sin(player.vehicle.angle + Math.PI / 2) * 50;
+        resolveObstacleCollision(player, player.radius);
         player.vehicle.speed = 0; player.vehicle = null;
         document.getElementById('stance-text').innerText = 'BERDIRI';
+        playBeep(150, 0.12, 0.15, 'triangle', 20);
     } else {
-        let nearest = null, minDist = 85;
+        let nearest = null, minDist = 88;
         for (let v of vehicles) { let d = Math.hypot(player.x - v.x, player.y - v.y); if (d < minDist) { minDist = d; nearest = v; } }
-        if (nearest) { player.vehicle = nearest; player.stance = 'stand'; document.getElementById('stance-text').innerText = nearest.type; playBeep(190, 0.18, 0.2, 'sawtooth'); }
+        if (nearest) {
+            player.vehicle = nearest; player.stance = 'stand';
+            document.getElementById('stance-text').innerText = nearest.type;
+            playBeep(190, 0.18, 0.2, 'sawtooth', 26);
+        }
     }
 }
 
-// ================= KONTROL SENTUH =================
+// ================= KONTROL SENTUH & MOUSE =================
 const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
 let joyTouchId = null;
 joyZone.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; joyTouchId = t.identifier; updateJoystick(t.clientX, t.clientY); });
@@ -597,11 +784,17 @@ function updateJoystick(cx, cy) {
 const bindBtn = (id, onDown, onUp) => {
     const el = document.getElementById(id);
     el.addEventListener('touchstart', e => { e.preventDefault(); onDown(); });
-    if (onUp) { el.addEventListener('touchend', e => { e.preventDefault(); onUp(); }); el.addEventListener('touchcancel', e => { e.preventDefault(); onUp(); }); }
+    el.addEventListener('mousedown', e => { if (e.button === 0) onDown(); });
+    if (onUp) {
+        el.addEventListener('touchend', e => { e.preventDefault(); onUp(); });
+        el.addEventListener('touchcancel', e => { e.preventDefault(); onUp(); });
+        el.addEventListener('mouseup', () => onUp());
+        el.addEventListener('mouseleave', () => onUp());
+    }
 };
 bindBtn('btn-fire', () => firing = true, () => firing = false);
 bindBtn('btn-gloo', () => placeGlooWall(player.x, player.y, player.angle, true));
-bindBtn('btn-grenade', throwGrenade);
+bindBtn('btn-grenade', () => throwGrenade(null));
 bindBtn('btn-medkit', useMedkit);
 bindBtn('btn-reload', reload);
 bindBtn('btn-crouch', () => setStance('crouch'));
@@ -617,33 +810,103 @@ canvas.addEventListener('mousemove', e => {
 });
 document.getElementById('btn-start').addEventListener('click', initGame);
 
-function autoAimNearestEnemy() {
-    let nearest = null, minD = 580;
+function autoAimTarget() {
+    let nearest = null, minD = 540;
     for (let e of enemies) { let d = Math.hypot(e.x - player.x, e.y - player.y); if (d < minD) { minD = d; nearest = e; } }
-    if (nearest) player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+    if (nearest) { player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x); return; }
+    // Bantu bidik drum atau ranjau terdekat jika tidak ada musuh
+    let minObjD = 320, objTarget = null;
+    for (let dr of drums) { if (!dr.exploded && dr.fuse === 0) { let d = Math.hypot(dr.x - player.x, dr.y - player.y); if (d < minObjD) { minObjD = d; objTarget = dr; } } }
+    for (let mn of mines) { if (!mn.exploded && mn.fuse === 0) { let d = Math.hypot(mn.x - player.x, mn.y - player.y); if (d < minObjD) { minObjD = d; objTarget = mn; } } }
+    if (objTarget) player.angle = Math.atan2(objTarget.y - player.y, objTarget.x - player.x);
 }
+
 function addFloatingText(x, y, text, color, size = 16) { floatingTexts.push({ x, y, text, color, size, life: 45 }); }
 function addMuzzleFlash(x, y, angle) { muzzleFlashes.push({ x, y, angle, life: 4 }); }
+function addHitIndicator(srcX, srcY) {
+    if (srcX === undefined || srcY === undefined) return;
+    if (hitIndicators.length >= 4) hitIndicators.shift();
+    hitIndicators.push({ angle: Math.atan2(srcY - player.y, srcX - player.x), life: 28 });
+}
 
-function triggerRocketExplosion(x, y, owner) {
-    playExplosionSound();
-    explosions.push({ x, y, r: 12, maxR: 125, life: 20 });
-    for (let g = glooWalls.length - 1; g >= 0; g--) {
-        if (Math.hypot(glooWalls[g].x - x, glooWalls[g].y - y) < 120) glooWalls.splice(g, 1);
+function alertStronghold(guardId) {
+    if (guardId === null || guardId === undefined) return;
+    for (let other of enemies) {
+        if (other.guardId === guardId) { other.alerted = true; other.alertTimer = 460; }
     }
-    if (owner === 'player') {
+}
+
+// ================= SISTEM LEDAKAN TERPADU (RPG / GRANAT / DRUM / RANJAU) =================
+function triggerExplosion(x, y, maxR, maxDmg, owner, label = 'BOOM!') {
+    const distToPlayer = Math.hypot(x - player.x, y - player.y);
+    playExplosionSound(distToPlayer);
+    explosions.push({ x, y, r: 12, maxR, life: 24 });
+
+    // Kepulan asap ringan di titik ledakan
+    if (distToPlayer < 950) {
+        for (let i = 0; i < 6; i++) {
+            const a = Math.random() * Math.PI * 2, s = 0.7 + Math.random() * 2.2;
+            addParticle(x + Math.cos(a) * 14, y + Math.sin(a) * 14, Math.cos(a) * s, Math.sin(a) * s - 0.5, 11 + Math.random() * 8, 0.75, i < 2 ? 'rgba(255,140,40,0.75)' : 'rgba(105,105,105,0.68)', 28 + Math.random() * 14);
+        }
+    }
+
+    // Hancurkan Gloo Wall di dalam radius ledakan
+    for (let g = glooWalls.length - 1; g >= 0; g--) {
+        if (Math.hypot(glooWalls[g].x - x, glooWalls[g].y - y) < maxR * 0.95) glooWalls.splice(g, 1);
+    }
+
+    // Reaksi berantai ke Drum & Ranjau sekitar
+    for (let dr of drums) {
+        if (!dr.exploded && dr.fuse === 0 && Math.hypot(dr.x - x, dr.y - y) < maxR + 18) {
+            dr.fuse = 6 + Math.floor(Math.random() * 6);
+        }
+    }
+    for (let mn of mines) {
+        if (!mn.exploded && mn.fuse === 0 && Math.hypot(mn.x - x, mn.y - y) < maxR + 12) {
+            mn.triggered = true; mn.fuse = 5 + Math.floor(Math.random() * 5);
+        }
+    }
+
+    // Damage ke musuh (dari ledakan pemain, drum, ranjau, atau granat)
+    if (owner !== 'enemy') {
         for (let j = enemies.length - 1; j >= 0; j--) {
-            let e = enemies[j];
-            if (Math.hypot(e.x - x, e.y - y) < 125) {
-                e.hp -= 140; addFloatingText(e.x, e.y - 38, 'RPG -140!', '#ff5500', 17);
-                if (e.hp <= 0) { addKillFeed(`Kamu [RPG7] → ${e.name}`, e.botType === 'boss' ? '#ffd700' : '#ff5500'); dropDeathBox(e); enemies.splice(j, 1); kills++; }
+            let e = enemies[j], d = Math.hypot(e.x - x, e.y - y);
+            if (d < maxR) {
+                const dmg = Math.round(maxDmg * Math.max(0.35, 1 - d / maxR));
+                e.hp -= dmg;
+                alertStronghold(e.guardId);
+                if (distToPlayer < 950) addFloatingText(e.x, e.y - 38, `${label} -${dmg}`, '#ff5500', 17);
+                if (e.hp <= 0) {
+                    const isBoss = e.botType === 'boss';
+                    addKillFeed(`${owner === 'player' ? 'Kamu' : 'LEDAKAN'} [${label}] → ${e.name}`, isBoss ? '#ffd700' : '#ff6b35');
+                    if (isBoss) playHeadshotSound(true);
+                    dropDeathBox(e); enemies.splice(j, 1); kills++;
+                }
             }
+        }
+    }
+
+    // Damage ke pemain (drum/ranjau/musuh = penuh, ledakan sendiri = 40%)
+    if (distToPlayer < maxR) {
+        const selfMult = owner === 'player' ? 0.4 : 1.0;
+        const dmg = Math.round(maxDmg * Math.max(0.3, 1 - distToPlayer / maxR) * selfMult);
+        applyDamageToPlayer(dmg, x, y, owner === 'mine');
+        addFloatingText(player.x, player.y - 38, `${label} -${dmg}`, '#ff2e2e', 17);
+    }
+
+    // Damage ke rekan squad AI
+    for (let t of teammates) {
+        if (t.knocked) continue;
+        const d = Math.hypot(t.x - x, t.y - y);
+        if (d < maxR && owner !== 'player') {
+            t.hp -= maxDmg * Math.max(0.3, 1 - d / maxR) * 0.65;
+            if (t.hp <= 0) { t.knocked = true; t.bleedTimer = 900; t.reviveProgress = 0; addKillFeed(`${t.name} KNOCK [${label}]!`, '#ff3b30'); }
         }
     }
 }
 
 function shootPlayer() {
-    autoAimNearestEnemy();
+    autoAimTarget();
     const key = player.inventory[player.activeSlot], w = WEAPONS[key];
     const stanceMult = player.stance === 'prone' ? 0.3 : (player.stance === 'crouch' ? 0.6 : 1.0);
     for (let i = 0; i < w.pellets; i++) {
@@ -651,52 +914,64 @@ function shootPlayer() {
         bullets.push({
             x: player.x + Math.cos(ang) * (w.len + 10), y: player.y + Math.sin(ang) * (w.len + 10),
             vx: Math.cos(ang) * w.speed, vy: Math.sin(ang) * w.speed,
-            owner: 'player', weaponName: w.name, damage: w.damage * player.dmgMult,
+            owner: 'player', srcX: player.x, srcY: player.y, weaponName: w.name, damage: w.damage * player.dmgMult,
             life: w.range, isSniper: (w.name === 'AWM' || w.name === 'BARRETT'),
             isRocket: !!w.explosive, isPlasma: w.name === 'PLASMA', antiArmor: !!w.antiArmor
         });
     }
     addMuzzleFlash(player.x + Math.cos(player.angle) * (w.len + 12), player.y + Math.sin(player.angle) * (w.len + 12), player.angle);
-    playGunSound(w.name);
+    playGunSound(w.name, true, 0);
 }
 function shootTeammate(t) {
     const ang = t.angle + (Math.random() - 0.5) * 0.08;
-    bullets.push({ x: t.x + Math.cos(ang) * 28, y: t.y + Math.sin(ang) * 28, vx: Math.cos(ang) * 16.5, vy: Math.sin(ang) * 16.5, owner: 'ally', allyName: t.name, weaponName: t.weaponKey, damage: 20, life: 54 });
+    bullets.push({ x: t.x + Math.cos(ang) * 28, y: t.y + Math.sin(ang) * 28, vx: Math.cos(ang) * 16.5, vy: Math.sin(ang) * 16.5, owner: 'ally', allyName: t.name, srcX: t.x, srcY: t.y, weaponName: t.weaponKey, damage: 19, life: 54 });
     addMuzzleFlash(t.x + Math.cos(ang) * 28, t.y + Math.sin(ang) * 28, ang);
-    if (Math.hypot(t.x - player.x, t.y - player.y) < 650) playGunSound(t.weaponKey);
+    playGunSound(t.weaponKey, false, Math.hypot(t.x - player.x, t.y - player.y));
 }
-function shootEnemy(e) {
-    const ang = e.angle + (Math.random() - 0.5) * (e.botType === 'sniper' ? 0.03 : 0.1);
-    const spd = e.botType === 'sniper' ? 18 : 11.5;
-    bullets.push({ x: e.x + Math.cos(ang) * 28, y: e.y + Math.sin(ang) * 28, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy', enemyName: e.name, weaponName: e.weaponKey, damage: e.dmg, life: e.botType === 'sniper' ? 85 : 60, isSniper: e.botType === 'sniper' });
+function shootEnemy(e, asRocket = false) {
+    const ang = e.angle + (Math.random() - 0.5) * (e.botType === 'sniper' ? 0.03 : 0.09);
+    const spd = asRocket ? 11.5 : e.bulletSpd;
+    bullets.push({
+        x: e.x + Math.cos(ang) * 28, y: e.y + Math.sin(ang) * 28,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        owner: 'enemy', srcX: e.x, srcY: e.y, enemyName: e.name,
+        weaponName: asRocket ? 'RPG7' : e.weaponKey,
+        damage: asRocket ? Math.round(52 * (DIFFICULTIES[selectedDiff].dmgMult / 1.5)) : e.dmg,
+        life: asRocket ? 72 : (e.botType === 'sniper' ? 85 : 64),
+        isSniper: !asRocket && e.botType === 'sniper',
+        isRocket: asRocket
+    });
     addMuzzleFlash(e.x + Math.cos(ang) * 28, e.y + Math.sin(ang) * 28, ang);
-    if (Math.hypot(e.x - player.x, e.y - player.y) < 700) playGunSound(e.weaponKey);
+    playGunSound(asRocket ? 'RPG7' : e.weaponKey, false, Math.hypot(e.x - player.x, e.y - player.y));
 }
 
 function pointNearGloo(px, py, radius, wall) {
     const dx = px - wall.x, dy = py - wall.y, cos = Math.cos(-wall.angle), sin = Math.sin(-wall.angle);
     return (Math.abs(dx * cos - dy * sin) < wall.width / 2 + radius && Math.abs(dx * sin + dy * cos) < wall.thickness / 2 + radius);
 }
-function resolveObstacleCollision(entity) {
+function resolveObstacleCollision(entity, customRadius = null) {
+    const rad = customRadius !== null ? customRadius : entity.radius;
     for (let obs of obstacles) {
-        if (Math.abs(entity.x - obs.x) > 90 || Math.abs(entity.y - obs.y) > 90) continue;
-        let dx = entity.x - obs.x, dy = entity.y - obs.y, dist = Math.hypot(dx, dy), minDist = entity.radius + obs.radius;
+        if (Math.abs(entity.x - obs.x) > 95 || Math.abs(entity.y - obs.y) > 95) continue;
+        let dx = entity.x - obs.x, dy = entity.y - obs.y, dist = Math.hypot(dx, dy), minDist = rad + obs.radius;
         if (dist < minDist && dist > 0) { let a = Math.atan2(dy, dx); entity.x = obs.x + Math.cos(a) * minDist; entity.y = obs.y + Math.sin(a) * minDist; }
     }
     for (let wl of walls) {
         let closestX = Math.max(wl.x, Math.min(entity.x, wl.x + wl.w)), closestY = Math.max(wl.y, Math.min(entity.y, wl.y + wl.h));
         let dx = entity.x - closestX, dy = entity.y - closestY, dist = Math.hypot(dx, dy);
-        if (dist < entity.radius) {
-            if (dist > 0) { let push = entity.radius - dist; entity.x += (dx / dist) * push; entity.y += (dy / dist) * push; }
-            else entity.y = wl.y + wl.h + entity.radius;
+        if (dist < rad) {
+            if (dist > 0) { let push = rad - dist; entity.x += (dx / dist) * push; entity.y += (dy / dist) * push; }
+            else entity.y = wl.y + wl.h + rad;
         }
     }
 }
 function bulletHitsWall(bx, by) { for (let wl of walls) if (bx >= wl.x && bx <= wl.x + wl.w && by >= wl.y && by <= wl.y + wl.h) return true; return false; }
-function applyDamageToPlayer(dmg) {
-    let r = player.vehicle ? dmg * 0.35 : dmg;
+function applyDamageToPlayer(dmg, srcX, srcY, isMine = false) {
+    let r = player.vehicle ? dmg * (isMine ? 0.65 : 0.35) : dmg;
     if (player.armor > 0) { let ab = Math.min(player.armor, r * 0.45); player.armor -= ab; r -= ab; }
     player.hp -= r;
+    playHitPlayerSound();
+    addHitIndicator(srcX, srcY);
 }
 
 function updateUI() {
@@ -717,15 +992,27 @@ function updateUI() {
 }
 function endGame(victory) {
     gameRunning = false; firing = false; reviving = false;
+    joyVec = { x: 0, y: 0 }; joyKnob.style.transform = 'translate(0px, 0px)';
+    document.getElementById('damage-vignette').style.opacity = '0';
     document.getElementById('overlay').style.display = 'flex';
     document.getElementById('overlay-title').innerText = victory ? 'BOOYAH! MENANG!' : 'TERELIMINASI';
     document.getElementById('overlay-title').style.color = victory ? '#4cd964' : '#ff3b30';
-    document.getElementById('overlay-desc').innerHTML = `Mode: <b>${DIFFICULTIES[selectedDiff].label}</b> | Kill: <b>${kills}</b> | Sisa Boss: <b>${enemies.filter(e => e.botType === 'boss').length}</b>`;
+    document.getElementById('overlay-desc').innerHTML = `Mode: <b>${DIFFICULTIES[selectedDiff].label}</b> | Kill: <b>${kills}</b> | Headshot: <b>${headshots}</b> | Sisa Boss: <b>${enemies.filter(e => e.botType === 'boss').length}</b>`;
     document.getElementById('btn-start').innerText = 'MAIN LAGI';
+    playBeep(victory ? 780 : 210, 0.35, 0.22, victory ? 'triangle' : 'sawtooth', victory ? [60, 40, 100] : [120, 40, 180]);
 }
 
 function update() {
     if (!gameRunning) return;
+    frameTick++;
+    if (shakeMag > 0.1) shakeMag *= 0.78; else shakeMag = 0;
+    if (damageFlash > 0.01) {
+        damageFlash *= 0.88;
+        document.getElementById('damage-vignette').style.opacity = damageFlash.toFixed(2);
+    } else if (damageFlash > 0) {
+        damageFlash = 0; document.getElementById('damage-vignette').style.opacity = '0';
+    }
+
     airdropTimer--;
     if (airdropTimer <= 0 && airdrops.length < 3) { spawnAirdrop(); airdropTimer = 1400; }
 
@@ -739,14 +1026,18 @@ function update() {
         if (joyMag > 0.15) { v.angle = Math.atan2(joyVec.y, joyVec.x); v.speed = v.maxSpeed * joyMag; } else v.speed *= 0.9;
         v.x = Math.max(40, Math.min(WORLD_SIZE - 40, v.x + Math.cos(v.angle) * v.speed));
         v.y = Math.max(40, Math.min(WORLD_SIZE - 40, v.y + Math.sin(v.angle) * v.speed));
+        resolveObstacleCollision(v, v.type === 'MOTOR' ? 16 : 26);
         player.x = v.x; player.y = v.y; player.angle = v.angle;
         if (v.speed > 3) {
             for (let j = enemies.length - 1; j >= 0; j--) {
                 let e = enemies[j];
                 if (Math.hypot(e.x - v.x, e.y - v.y) < 44) {
-                    e.hp -= 130; addFloatingText(e.x, e.y - 35, 'TABRAK!', '#ff5500', 18);
+                    e.hp -= 130; addFloatingText(e.x, e.y - 35, 'TABRAK!', '#ff5500', 18); vibrate(40);
                     if (e.hp <= 0) { addKillFeed(`Kamu [MOBIL] → ${e.name}`, '#4cd964'); dropDeathBox(e); enemies.splice(j, 1); kills++; }
                 }
+            }
+            for (let dr of drums) {
+                if (!dr.exploded && dr.fuse === 0 && Math.hypot(dr.x - v.x, dr.y - v.y) < 38) dr.fuse = 1;
             }
         }
     } else if (joyMag > 0.08) {
@@ -765,11 +1056,11 @@ function update() {
     }
 
     const knockedNear = !player.vehicle && teammates.find(t => t.knocked && Math.hypot(player.x - t.x, player.y - t.y) < 75);
-    const nearCar = !player.vehicle && vehicles.some(v => Math.hypot(player.x - v.x, player.y - v.y) < 85);
+    const nearCar = !player.vehicle && vehicles.some(v => Math.hypot(player.x - v.x, player.y - v.y) < 88);
     const btnInt = document.getElementById('btn-interact');
     if (knockedNear) {
         btnInt.innerText = `TAHAN REVIVE ${knockedNear.name} (${Math.round(knockedNear.reviveProgress)}%)`; btnInt.style.display = 'block';
-        if (reviving) { knockedNear.reviveProgress += 1.5; if (knockedNear.reviveProgress >= 100) { knockedNear.knocked = false; knockedNear.hp = 115; knockedNear.reviveProgress = 0; reviving = false; addKillFeed(`REVIVE ${knockedNear.name}!`, '#00e5ff'); playBeep(700, 0.2, 0.2); } }
+        if (reviving) { knockedNear.reviveProgress += 1.5; if (knockedNear.reviveProgress >= 100) { knockedNear.knocked = false; knockedNear.hp = 115; knockedNear.reviveProgress = 0; reviving = false; addKillFeed(`REVIVE ${knockedNear.name}!`, '#00e5ff'); playBeep(700, 0.2, 0.2, 'sine', 30); } }
     } else if (nearCar) { btnInt.innerText = '🚗 NAIK KENDARAAN'; btnInt.style.display = 'block'; }
     else if (player.vehicle) { btnInt.innerText = '🚶 TURUN'; btnInt.style.display = 'block'; }
     else { btnInt.style.display = 'none'; reviving = false; }
@@ -781,8 +1072,10 @@ function update() {
     }
 
     if (zone.radius > zone.minRadius) zone.radius -= zone.shrinkSpeed;
-    if (Math.hypot(player.x - zone.x, player.y - zone.y) > zone.radius) { player.hp -= 0.12; document.getElementById('zone-warning').style.display = 'block'; }
-    else document.getElementById('zone-warning').style.display = 'none';
+    if (Math.hypot(player.x - zone.x, player.y - zone.y) > zone.radius) {
+        player.hp -= 0.14; document.getElementById('zone-warning').style.display = 'block';
+        if (frameTick % 45 === 0) damageFlash = Math.max(damageFlash, 0.28);
+    } else document.getElementById('zone-warning').style.display = 'none';
 
     for (let i = airdrops.length - 1; i >= 0; i--) {
         let ad = airdrops[i];
@@ -790,10 +1083,10 @@ function update() {
         else {
             ad.smokeTick++;
             if (!player.vehicle && Math.hypot(player.x - ad.x, player.y - ad.y) < player.radius + 32) {
-                const rareKey = Math.random() < 0.7 ? SPECIAL_WEAPONS[Math.floor(Math.random() * SPECIAL_WEAPONS.length)] : 'GROZA';
+                const rareKey = Math.random() < 0.72 ? SPECIAL_WEAPONS[Math.floor(Math.random() * SPECIAL_WEAPONS.length)] : 'GROZA';
                 if (!player.inventory.includes(rareKey)) { player.inventory.push(rareKey); player.ammoMap[rareKey] = WEAPONS[rareKey].magSize; player.activeSlot = player.inventory.length - 1; renderWeaponSlots(); }
                 player.armor = player.maxArmor; player.reserveAmmo += 70; player.glooWalls += 3; player.grenades += 2; player.medkits += 2;
-                addFloatingText(ad.x, ad.y - 38, `AIRDROP: ${rareKey}!`, '#ff9f43', 17); playBeep(920, 0.2, 0.2); airdrops.splice(i, 1);
+                addFloatingText(ad.x, ad.y - 38, `AIRDROP: ${rareKey}!`, '#ff9f43', 17); playBeep(920, 0.2, 0.2, 'triangle', 25); airdrops.splice(i, 1);
             }
         }
     }
@@ -809,19 +1102,61 @@ function update() {
                     if (l.type === 'ammo') player.reserveAmmo += 45; else if (l.type === 'gloo') player.glooWalls += 2; else if (l.type === 'grenade') player.grenades += 1; else if (l.type === 'armor') player.armor = Math.min(player.maxArmor, player.armor + 50); else player.medkits += 1;
                     spawnLoot();
                 }
-                playBeep(760, 0.06, 0.1); loots.splice(i, 1);
+                playBeep(760, 0.06, 0.1, 'sine', 14); loots.splice(i, 1);
             }
         }
         for (let i = deathBoxes.length - 1; i >= 0; i--) {
-            let box = deathBoxes[i];
+            let box = deathBoxes[i]; if (Math.abs(player.x - box.x) > 55 || Math.abs(player.y - box.y) > 55) continue;
             if (Math.hypot(player.x - box.x, player.y - box.y) < player.radius + 26) {
                 player.reserveAmmo += box.ammo; player.medkits += box.medkits; player.glooWalls += box.glooWalls; player.grenades += box.grenades;
                 if (!player.inventory.includes(box.weaponKey)) { player.inventory.push(box.weaponKey); player.ammoMap[box.weaponKey] = WEAPONS[box.weaponKey].magSize; player.activeSlot = player.inventory.length - 1; renderWeaponSlots(); }
-                addFloatingText(box.x, box.y - 30, box.isGold ? `BOSS LOOT: ${box.weaponKey}!` : 'LOOTED!', '#ffd700', box.isGold ? 16 : 14); playBeep(880, 0.12, 0.18); deathBoxes.splice(i, 1);
+                addFloatingText(box.x, box.y - 30, box.isGold ? `BOSS LOOT: ${box.weaponKey}!` : 'LOOTED!', '#ffd700', box.isGold ? 16 : 14); playBeep(880, 0.12, 0.18, 'triangle', 20); deathBoxes.splice(i, 1);
             }
         }
     }
 
+    // Update Drum Peledak (Chain reaction fuse)
+    for (let i = drums.length - 1; i >= 0; i--) {
+        let dr = drums[i];
+        if (dr.hitFlash > 0) dr.hitFlash--;
+        if (dr.fuse > 0) {
+            dr.fuse--;
+            if (dr.fuse <= 0 && !dr.exploded) {
+                dr.exploded = true;
+                triggerExplosion(dr.x, dr.y, 148, 190, 'hazard', 'DRUM');
+                drums.splice(i, 1);
+            }
+        }
+    }
+
+    // Update Ranjau Darat
+    for (let i = mines.length - 1; i >= 0; i--) {
+        let mn = mines[i];
+        if (!mn.triggered && mn.fuse === 0) {
+            const pRad = player.vehicle ? 30 : player.radius + 8;
+            if (Math.abs(player.x - mn.x) < pRad + 15 && Math.abs(player.y - mn.y) < pRad + 15 && Math.hypot(player.x - mn.x, player.y - mn.y) < pRad) {
+                mn.triggered = true; mn.fuse = 10;
+                playBeep(1450, 0.09, 0.2, 'square', 25);
+            } else {
+                for (let e of enemies) {
+                    if (Math.abs(e.x - mn.x) < 35 && Math.abs(e.y - mn.y) < 35 && Math.hypot(e.x - mn.x, e.y - mn.y) < e.radius + 8) {
+                        mn.triggered = true; mn.fuse = 10;
+                        if (Math.hypot(mn.x - player.x, mn.y - player.y) < 600) playBeep(1450, 0.08, 0.14, 'square');
+                        break;
+                    }
+                }
+            }
+        } else if (mn.fuse > 0) {
+            mn.fuse--;
+            if (mn.fuse <= 0 && !mn.exploded) {
+                mn.exploded = true;
+                triggerExplosion(mn.x, mn.y, 118, 170, 'mine', 'RANJAU');
+                mines.splice(i, 1);
+            }
+        }
+    }
+
+    // Squad AI
     for (let i = teammates.length - 1; i >= 0; i--) {
         let t = teammates[i];
         if (t.knocked) { t.bleedTimer--; if (t.bleedTimer <= 0) { addKillFeed(`${t.name} ELIMINASI`, '#ff3b30'); teammates.splice(i, 1); } continue; }
@@ -836,24 +1171,41 @@ function update() {
         if (dp > 16) { let ang = Math.atan2(t.patrolY - t.y, t.patrolX - t.x); t.x += Math.cos(ang) * Math.min(t.speed * 0.72, dp); t.y += Math.sin(ang) * Math.min(t.speed * 0.72, dp); t.angle = ang; }
         let ne = null, md = 500;
         for (let e of enemies) { let d = Math.hypot(e.x - t.x, e.y - t.y); if (d < md) { md = d; ne = e; } }
-        if (ne) { t.angle = Math.atan2(ne.y - t.y, ne.x - t.x); if (t.fireCooldown <= 0) { shootTeammate(t); t.fireCooldown = 28 + Math.random() * 16; } }
+        if (ne) { t.angle = Math.atan2(ne.y - t.y, ne.x - t.x); if (t.fireCooldown <= 0) { shootTeammate(t); t.fireCooldown = 30 + Math.random() * 16; } }
         if (t.fireCooldown > 0) t.fireCooldown--; resolveObstacleCollision(t);
     }
 
+    // Enemy AI (Stronghold Alert + Bot Granat/RPG di mode Sulit & Ekstrem)
+    const diff = DIFFICULTIES[selectedDiff];
     for (let i = enemies.length - 1; i >= 0; i--) {
         let e = enemies[i], target = player, dt = Math.hypot(player.x - e.x, player.y - e.y);
         for (let t of teammates) { if (!t.knocked) { let d = Math.hypot(t.x - e.x, t.y - e.y); if (d < dt) { dt = d; target = t; } } }
-        if (e.hp < e.maxHp * 0.35 && e.hasGloo && dt < 430) { e.hasGloo = false; placeGlooWall(e.x, e.y, Math.atan2(target.y - e.y, target.x - e.x), false); }
+        if (e.alertTimer > 0) e.alertTimer--; else e.alerted = false;
+        if (e.hp < e.maxHp * 0.38 && e.hasGloo && dt < 440) { e.hasGloo = false; placeGlooWall(e.x, e.y, Math.atan2(target.y - e.y, target.x - e.x), false); }
 
-        const aggroRange = e.botType === 'sniper' ? 680 : 540;
+        const aggroRange = e.alerted ? 980 : (e.botType === 'sniper' ? 720 : 580);
         if (Math.hypot(e.x - zone.x, e.y - zone.y) > zone.radius - 60) {
             let ang = Math.atan2(zone.y - e.y, zone.x - e.x); e.x += Math.cos(ang) * e.speed; e.y += Math.sin(ang) * e.speed; e.angle = ang;
         } else if (dt < aggroRange) {
             e.angle = Math.atan2(target.y - e.y, target.x - e.x);
             const idealDist = e.botType === 'sniper' ? 380 : 210;
             if (dt > idealDist) { e.x += Math.cos(e.angle) * e.speed; e.y += Math.sin(e.angle) * e.speed; }
-            else { let sa = e.angle + (Math.PI / 2) * e.strafeDir; e.x += Math.cos(sa) * (e.speed * 0.7); e.y += Math.sin(sa) * (e.speed * 0.7); if (Math.random() < 0.02) e.strafeDir *= -1; }
-            if (e.fireCooldown <= 0) { shootEnemy(e); e.fireCooldown = e.baseFireCd + Math.random() * 18; }
+            else { let sa = e.angle + (Math.PI / 2) * e.strafeDir; e.x += Math.cos(sa) * (e.speed * 0.72); e.y += Math.sin(sa) * (e.speed * 0.72); if (Math.random() < 0.025) e.strafeDir *= -1; }
+            if (e.fireCooldown <= 0) { shootEnemy(e, false); e.fireCooldown = e.baseFireCd + Math.random() * 14; }
+
+            // Aksi spesial bot: granat / roket RPG pada Sulit & Ekstrem
+            if (e.specialCd > 0) e.specialCd--;
+            else if (dt < 520 && (diff.botGrenade || diff.botRpg)) {
+                if (diff.botRpg && (e.botType === 'boss' || (e.botType === 'heavy' && (selectedDiff === 'extreme' || Math.random() < 0.45)))) {
+                    shootEnemy(e, true);
+                    e.specialCd = selectedDiff === 'extreme' ? 240 + Math.random() * 120 : 340 + Math.random() * 160;
+                } else if (diff.botGrenade && (selectedDiff === 'extreme' || e.botType !== 'scout' || Math.random() < 0.35)) {
+                    throwGrenade(e, target.x, target.y);
+                    e.specialCd = selectedDiff === 'extreme' ? 250 + Math.random() * 150 : 360 + Math.random() * 180;
+                } else {
+                    e.specialCd = 200;
+                }
+            }
         } else if (e.guardPos && Math.hypot(e.x - e.guardPos.x, e.y - e.guardPos.y) > 220) {
             let ang = Math.atan2(e.guardPos.y - e.y, e.guardPos.x - e.x);
             e.x += Math.cos(ang) * (e.speed * 0.65); e.y += Math.sin(ang) * (e.speed * 0.65); e.angle = ang;
@@ -867,34 +1219,69 @@ function update() {
         if (Math.hypot(e.x - zone.x, e.y - zone.y) > zone.radius) { e.hp -= 0.14; if (e.hp <= 0) { dropDeathBox(e); enemies.splice(i, 1); } }
     }
 
+    // Granat
     for (let i = grenades.length - 1; i >= 0; i--) {
         let gr = grenades[i]; gr.x += gr.vx; gr.y += gr.vy; gr.vx *= 0.93; gr.vy *= 0.93; gr.timer--;
+        if (bulletHitsWall(gr.x, gr.y)) { gr.vx *= -0.4; gr.vy *= -0.4; }
         if (gr.timer <= 0) {
-            playExplosionSound(); explosions.push({ x: gr.x, y: gr.y, r: 10, maxR: 135, life: 22 });
-            for (let j = enemies.length - 1; j >= 0; j--) {
-                let e = enemies[j];
-                if (Math.hypot(e.x - gr.x, e.y - gr.y) < 135) {
-                    e.hp -= 160; addFloatingText(e.x, e.y - 36, 'BOOM!', '#ff5500', 18);
-                    if (e.hp <= 0) { addKillFeed(`Kamu [BOM] → ${e.name}`, '#ff5500'); dropDeathBox(e); enemies.splice(j, 1); kills++; }
-                }
-            }
+            const isEnemy = gr.owner === 'enemy';
+            triggerExplosion(gr.x, gr.y, 135, isEnemy ? Math.round(70 * (diff.dmgMult / 1.5)) : 165, gr.owner, 'BOM');
             grenades.splice(i, 1);
         }
     }
+
     for (let i = explosions.length - 1; i >= 0; i--) { explosions[i].r += (explosions[i].maxR - explosions[i].r) * 0.25; explosions[i].life--; if (explosions[i].life <= 0) explosions.splice(i, 1); }
 
+    // Partikel Asap RPG & Ledakan
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.r += p.grow; p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Peluru & Asap RPG-7
     for (let i = bullets.length - 1; i >= 0; i--) {
         let b = bullets[i]; b.x += b.vx; b.y += b.vy; b.life--; let hit = false;
+        if (b.isRocket && b.life % 2 === 0 && Math.abs(b.x - player.x) < 900 && Math.abs(b.y - player.y) < 700) {
+            const smokeColor = b.owner === 'enemy' ? 'rgba(215,140,140,0.7)' : 'rgba(220,220,220,0.72)';
+            addParticle(b.x - b.vx * 0.45, b.y - b.vy * 0.45, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7 - 0.25, 5.5, 0.55, smokeColor, 26);
+            if (b.life % 4 === 0) addParticle(b.x - b.vx * 0.25, b.y - b.vy * 0.25, 0, 0, 4, 0.15, 'rgba(255,150,30,0.85)', 8);
+        }
+
         if (bulletHitsWall(b.x, b.y)) hit = true;
         if (!hit) { for (let g = glooWalls.length - 1; g >= 0; g--) { if (pointNearGloo(b.x, b.y, 4, glooWalls[g])) { glooWalls[g].hp -= b.damage; if (glooWalls[g].hp <= 0) glooWalls.splice(g, 1); hit = true; break; } } }
-        if (!hit) { for (let obs of obstacles) { if (Math.abs(b.x - obs.x) > 70 || Math.abs(b.y - obs.y) > 70) continue; if (Math.hypot(b.x - obs.x, b.y - obs.y) < obs.radius) { hit = true; break; } } }
-        if (!hit && b.owner === 'enemy') {
-            if (Math.hypot(b.x - player.x, b.y - player.y) < player.radius) { applyDamageToPlayer(b.damage); hit = true; }
-            else for (let t of teammates) {
-                if (!t.knocked && Math.hypot(b.x - t.x, b.y - t.y) < t.radius) {
-                    t.hp -= b.damage; hit = true;
-                    if (t.hp <= 0) { t.knocked = true; t.bleedTimer = 900; t.reviveProgress = 0; addKillFeed(`${t.name} KNOCK!`, '#ff3b30'); }
+        if (!hit) {
+            for (let obs of obstacles) {
+                if (Math.abs(b.x - obs.x) > 70 || Math.abs(b.y - obs.y) > 70) continue;
+                if (Math.hypot(b.x - obs.x, b.y - obs.y) < obs.radius) { hit = true; break; }
+            }
+        }
+        // Peluru mengenai Drum Peledak
+        if (!hit) {
+            for (let dr of drums) {
+                if (!dr.exploded && Math.abs(b.x - dr.x) < 22 && Math.abs(b.y - dr.y) < 22 && Math.hypot(b.x - dr.x, b.y - dr.y) < 18) {
+                    dr.hp -= b.damage; dr.hitFlash = 4; hit = true;
+                    if (dr.hp <= 0 && dr.fuse === 0) dr.fuse = 1;
                     break;
+                }
+            }
+        }
+        // Peluru mengenai Ranjau Darat
+        if (!hit) {
+            for (let mn of mines) {
+                if (!mn.exploded && mn.fuse === 0 && Math.abs(b.x - mn.x) < 16 && Math.abs(b.y - mn.y) < 16 && Math.hypot(b.x - mn.x, b.y - mn.y) < 13) {
+                    mn.triggered = true; mn.fuse = 1; hit = true; break;
+                }
+            }
+        }
+        if (!hit && b.owner === 'enemy') {
+            if (Math.hypot(b.x - player.x, b.y - player.y) < player.radius) {
+                if (!b.isRocket) applyDamageToPlayer(b.damage, b.srcX, b.srcY, false);
+                hit = true;
+            } else for (let t of teammates) {
+                if (!t.knocked && Math.hypot(b.x - t.x, b.y - t.y) < t.radius) {
+                    if (!b.isRocket) { t.hp -= b.damage; if (t.hp <= 0) { t.knocked = true; t.bleedTimer = 900; t.reviveProgress = 0; addKillFeed(`${t.name} KNOCK!`, '#ff3b30'); } }
+                    hit = true; break;
                 }
             }
         }
@@ -903,38 +1290,45 @@ function update() {
                 let e = enemies[j]; if (Math.abs(b.x - e.x) > e.radius + 8 || Math.abs(b.y - e.y) > e.radius + 8) continue;
                 let d = Math.hypot(b.x - e.x, b.y - e.y);
                 if (d < e.radius) {
-                    let dmg = b.damage;
-                    if (b.antiArmor && (e.botType === 'heavy' || e.botType === 'boss')) dmg *= 1.45;
-                    let isHS = (b.owner === 'player' && d < 9.5);
-                    if (isHS) dmg *= 1.8;
-                    e.hp -= dmg; hit = true;
-                    if (b.owner === 'player') {
-                        addFloatingText(e.x, e.y - 38, isHS ? `HS! -${Math.round(dmg)}` : `-${Math.round(dmg)}`, isHS ? '#ff2e2e' : (b.isPlasma ? '#00d2ff' : '#ffcc00'), isHS ? 17 : 13);
-                        if (isHS) playBeep(950, 0.09, 0.16);
-                    }
-                    if (e.hp <= 0) {
-                        addKillFeed(`${b.owner === 'player' ? 'Kamu' : b.allyName} → ${e.name}`, e.botType === 'boss' ? '#ffd700' : (b.owner === 'player' ? '#4cd964' : '#00e5ff'));
-                        dropDeathBox(e); enemies.splice(j, 1); if (b.owner === 'player') kills++;
+                    hit = true;
+                    alertStronghold(e.guardId);
+                    if (!b.isRocket) {
+                        let dmg = b.damage;
+                        if (b.antiArmor && (e.botType === 'heavy' || e.botType === 'boss')) dmg *= 1.45;
+                        let isHS = (b.owner === 'player' && d < 9.5);
+                        if (isHS) { dmg *= 1.8; headshots++; }
+                        e.hp -= dmg;
+                        if (b.owner === 'player') {
+                            addFloatingText(e.x, e.y - 38, isHS ? `HS! -${Math.round(dmg)}` : `-${Math.round(dmg)}`, isHS ? '#ff2e2e' : (b.isPlasma ? '#00d2ff' : '#ffcc00'), isHS ? 17 : 13);
+                            if (isHS) playHeadshotSound(e.botType === 'boss');
+                        }
+                        if (e.hp <= 0) {
+                            const isBoss = e.botType === 'boss';
+                            addKillFeed(`${b.owner === 'player' ? 'Kamu' : b.allyName} → ${e.name}`, isBoss ? '#ffd700' : (b.owner === 'player' ? '#4cd964' : '#00e5ff'));
+                            if (b.owner === 'player' && isBoss) playHeadshotSound(true);
+                            dropDeathBox(e); enemies.splice(j, 1); if (b.owner === 'player') kills++;
+                        }
                     }
                     break;
                 }
             }
         }
         if (hit || b.life <= 0) {
-            if (b.isRocket) triggerRocketExplosion(b.x, b.y, b.owner);
+            if (b.isRocket) triggerExplosion(b.x, b.y, 130, b.owner === 'enemy' ? b.damage : 155, b.owner, 'RPG7');
             bullets.splice(i, 1);
         }
     }
 
     for (let i = floatingTexts.length - 1; i >= 0; i--) { floatingTexts[i].y -= 1.2; floatingTexts[i].life--; if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1); }
     for (let i = muzzleFlashes.length - 1; i >= 0; i--) { muzzleFlashes[i].life--; if (muzzleFlashes[i].life <= 0) muzzleFlashes.splice(i, 1); }
+    for (let i = hitIndicators.length - 1; i >= 0; i--) { hitIndicators[i].life--; if (hitIndicators[i].life <= 0) hitIndicators.splice(i, 1); }
 
-    updateUI();
+    if (frameTick % 3 === 0) updateUI();
     if (player.hp <= 0) endGame(false);
     else if (enemies.length === 0) endGame(true);
 }
 
-// ================= RENDERER 2.5D =================
+// ================= RENDERER 2.5D (TANPA shadowBlur) =================
 function inView(x, y, camX, camY, pad = CULL_PAD) { return x > camX - pad && x < camX + canvas.width + pad && y > camY - pad && y < camY + canvas.height + pad; }
 function drawGroundShadow(x, y, rx, ry) { ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(x, y + 6, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
 
@@ -955,7 +1349,6 @@ function drawStrongholdFloor(sh) {
     const h = sh.size / 2;
     ctx.fillStyle = 'rgba(40, 35, 30, 0.55)'; ctx.fillRect(sh.cx - h, sh.cy - h, sh.size, sh.size);
     ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 3; ctx.strokeRect(sh.cx - h + 22, sh.cy - h + 22, sh.size - 44, sh.size - 44);
-    // Bendera & nama markas di tengah lantai
     ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(`☠️ ${sh.name.toUpperCase()}`, sh.cx, sh.cy - 18);
 }
@@ -965,6 +1358,38 @@ function drawHouseFloor(h) {
     ctx.fillStyle = '#8d7b68'; ctx.fillRect(h.x + h.t, h.y + h.t, h.w - h.t * 2, h.h - h.t * 2);
     ctx.fillStyle = 'rgba(180, 50, 40, 0.55)'; ctx.fillRect(h.cx - 42, h.cy - 24, 84, 48);
     ctx.fillStyle = '#c4a484'; ctx.fillRect(h.cx - h.doorW / 2, h.y + h.h - h.t, h.doorW, h.t);
+}
+
+function drawMine(mn) {
+    ctx.fillStyle = '#2d3436';
+    ctx.beginPath(); ctx.ellipse(mn.x, mn.y, 11, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.stroke();
+    const blink = mn.triggered ? (frameTick % 4 < 2) : ((frameTick + Math.floor(mn.blinkOffset)) % 36 < 10);
+    ctx.fillStyle = blink ? '#ff2e2e' : '#551111';
+    ctx.beginPath(); ctx.arc(mn.x, mn.y - 1, 3.5, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawDrum25D(dr) {
+    drawGroundShadow(dr.x + 2, dr.y + 4, 15, 9);
+    const bodyColor = dr.hitFlash > 0 || (dr.fuse > 0 && frameTick % 4 < 2) ? '#fff176' : '#d63031';
+    // Badan silinder 2.5D
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(dr.x - 12, dr.y - 24, 24, 26);
+    // Garis sabuk kuning peringatan
+    ctx.fillStyle = '#fdcb6e';
+    ctx.fillRect(dr.x - 12, dr.y - 15, 24, 6);
+    // Dasar melengkung
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath(); ctx.ellipse(dr.x, dr.y + 2, 12, 6, 0, 0, Math.PI * 2); ctx.fill();
+    // Tutup atas drum
+    ctx.fillStyle = '#b71c1c';
+    ctx.beginPath(); ctx.ellipse(dr.x, dr.y - 24, 12, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(dr.x - 12, dr.y - 24, 24, 26);
+    ctx.beginPath(); ctx.ellipse(dr.x, dr.y - 24, 12, 6, 0, 0, Math.PI * 2); ctx.stroke();
+    // Simbol api kecil
+    ctx.fillStyle = '#111'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('!', dr.x, dr.y - 9);
 }
 
 function drawWall25D(wl) {
@@ -1057,6 +1482,18 @@ function drawGlooWall25D(gw) {
     ctx.restore();
 }
 
+function drawHitIndicators() {
+    if (hitIndicators.length === 0) return;
+    const cx = canvas.width / 2, cy = canvas.height / 2, r = Math.min(canvas.width, canvas.height) * 0.28;
+    for (let hi of hitIndicators) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 40, 40, ${(hi.life / 28) * 0.9})`;
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(cx, cy, r, hi.angle - 0.35, hi.angle + 0.35); ctx.stroke();
+        ctx.restore();
+    }
+}
+
 function drawMinimap() {
     const size = 98, pad = 10, mx = canvas.width - size - pad, my = pad, scale = size / WORLD_SIZE;
     ctx.fillStyle = BIOME_INFO.snow.ground; ctx.fillRect(mx, my, size / 2, size / 2);
@@ -1065,7 +1502,6 @@ function drawMinimap() {
     ctx.fillStyle = BIOME_INFO.savanna.ground; ctx.fillRect(mx + size / 2, my + size / 2, size / 2, size / 2);
     ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(mx, my, size, size);
     ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5; ctx.strokeRect(mx, my, size, size);
-    // Markas Bot di Minimap (kotak merah)
     for (let s of strongholds) { ctx.fillStyle = '#ff3b30'; ctx.fillRect(mx + s.cx * scale - 3.5, my + s.cy * scale - 3.5, 7, 7); }
     ctx.fillStyle = '#5c4033'; for (let h of houses) ctx.fillRect(mx + h.cx * scale - 1.5, my + h.cy * scale - 1.5, 3, 3);
     ctx.strokeStyle = '#00c3ff'; ctx.beginPath(); ctx.arc(mx + zone.x * scale, my + zone.y * scale, zone.radius * scale, 0, Math.PI * 2); ctx.stroke();
@@ -1078,7 +1514,10 @@ function drawMinimap() {
 function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!player) return;
-    let camX = player.x - canvas.width / 2, camY = player.y - canvas.height / 2;
+    const sx = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag * 2 : 0;
+    const sy = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag * 2 : 0;
+    let camX = player.x - canvas.width / 2 + sx, camY = player.y - canvas.height / 2 + sy;
+
     ctx.save(); ctx.translate(-camX, -camY);
 
     drawBiomesGround(camX, camY);
@@ -1090,6 +1529,7 @@ function draw() {
 
     for (let sh of strongholds) if (inView(sh.cx, sh.cy, camX, camY, 320)) drawStrongholdFloor(sh);
     for (let h of houses) if (inView(h.cx, h.cy, camX, camY, 260)) drawHouseFloor(h);
+    for (let mn of mines) if (inView(mn.x, mn.y, camX, camY, 30)) drawMine(mn);
 
     for (let l of loots) {
         if (!inView(l.x, l.y, camX, camY, 40)) continue;
@@ -1108,6 +1548,7 @@ function draw() {
     const renderList = [];
     for (let wl of walls) if (inView(wl.x + wl.w / 2, wl.y + wl.h / 2, camX, camY, 220)) renderList.push({ y: wl.y + wl.h, draw: () => drawWall25D(wl) });
     for (let obs of obstacles) if (inView(obs.x, obs.y, camX, camY, 120)) renderList.push({ y: obs.y, draw: () => drawObstacle25D(obs) });
+    for (let dr of drums) if (inView(dr.x, dr.y, camX, camY, 60)) renderList.push({ y: dr.y, draw: () => drawDrum25D(dr) });
     for (let gw of glooWalls) if (inView(gw.x, gw.y, camX, camY, 100)) renderList.push({ y: gw.y, draw: () => drawGlooWall25D(gw) });
     for (let v of vehicles) if (inView(v.x, v.y, camX, camY, 100)) renderList.push({ y: v.y, draw: () => drawVehicle25D(v) });
     for (let box of deathBoxes) if (inView(box.x, box.y, camX, camY, 50)) {
@@ -1154,7 +1595,7 @@ function draw() {
                 const bw = e.botType === 'boss' ? 46 : (e.botType === 'heavy' ? 38 : 32);
                 ctx.fillStyle = '#000'; ctx.fillRect(e.x - bw / 2, e.y - 40 * sc, bw, 5);
                 ctx.fillStyle = e.botType === 'boss' ? '#ffd700' : (e.botType === 'heavy' ? '#ff9f43' : '#ff3b30');
-                ctx.fillRect(e.x - bw / 2, e.y - 40 * sc, bw * (e.hp / e.maxHp), 5);
+                ctx.fillRect(e.x - bw / 2, e.y - 40 * sc, bw * Math.max(0, e.hp / e.maxHp), 5);
                 if (BOT_CLASSES[e.botType].label) {
                     ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = e.botType === 'boss' ? '#ffd700' : '#fff';
                     ctx.fillText(BOT_CLASSES[e.botType].label, e.x, e.y - 45 * sc);
@@ -1170,18 +1611,34 @@ function draw() {
     for (let item of renderList) item.draw();
     for (let h of houses) if (inView(h.cx, h.cy, camX, camY, 260)) drawHouseRoof25D(h);
 
+    // Partikel Asap RPG & Ledakan
+    for (let p of particles) {
+        if (!inView(p.x, p.y, camX, camY, 40)) continue;
+        ctx.save(); ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y - 10, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+
     for (let mf of muzzleFlashes) if (inView(mf.x, mf.y, camX, camY, 20)) { ctx.fillStyle = 'rgba(255,220,80,0.9)'; ctx.beginPath(); ctx.arc(mf.x, mf.y - 10, 9, 0, Math.PI * 2); ctx.fill(); }
-    for (let b of bullets) if (inView(b.x, b.y, camX, camY, 20)) {
+    for (let b of bullets) if (inView(b.x, b.y, camX, camY, 25)) {
         ctx.fillStyle = b.isRocket ? '#ff3b30' : (b.isPlasma ? '#00d2ff' : (b.isSniper ? '#ff9f43' : (b.owner === 'ally' ? '#00e5ff' : '#fff700')));
-        ctx.beginPath(); ctx.arc(b.x, b.y - 10, b.isRocket ? 7 : (b.isSniper ? 5.5 : 4), 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x, b.y - 10, b.isRocket ? 7.5 : (b.isSniper ? 5.5 : 4), 0, Math.PI * 2); ctx.fill();
     }
     for (let gr of grenades) if (inView(gr.x, gr.y, camX, camY, 20)) { ctx.fillStyle = gr.timer % 12 < 6 ? '#ff3b30' : '#222'; ctx.beginPath(); ctx.arc(gr.x, gr.y - 6, 7, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
-    for (let ex of explosions) if (inView(ex.x, ex.y, camX, camY, 150)) { ctx.fillStyle = `rgba(255,120,0,${ex.life / 22})`; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2); ctx.fill(); }
+    for (let ex of explosions) if (inView(ex.x, ex.y, camX, camY, 160)) {
+        const alpha = ex.life / 24;
+        ctx.fillStyle = `rgba(255,110,0,${alpha})`; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(255,235,100,${alpha * 0.85})`; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r * 0.55, 0, Math.PI * 2); ctx.fill();
+    }
+
     ctx.textAlign = 'center';
     for (let ft of floatingTexts) if (inView(ft.x, ft.y, camX, camY, 60)) { ctx.font = `bold ${ft.size}px sans-serif`; ctx.fillStyle = ft.color; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.strokeText(ft.text, ft.x, ft.y); ctx.fillText(ft.text, ft.x, ft.y); }
 
     ctx.strokeStyle = 'rgba(0,195,255,0.9)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
+
+    drawHitIndicators();
     drawMinimap();
 }
 
