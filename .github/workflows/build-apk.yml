@@ -18,26 +18,75 @@ jobs:
         with:
           node-version: 20
 
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Setup Capacitor & Android Platform
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/assets
           npx cap add android
 
-      - name: Configure Fullscreen, No Header & Landscape
+      - name: Generate App Icon (jika resources/icon.png tersedia)
         run: |
-          # Hapus Action Bar / Title Bar (hilangkan garis hitam di atas)
+          if [ -f "resources/icon.png" ]; then
+            npx capacitor-assets generate --android --iconBackgroundColor '#111111'
+          fi
+
+      - name: Configure True Immersive Fullscreen & Orientation
+        run: |
+          # Baca orientasi dari capacitor.config.json (default: sensorLandscape)
+          ORIENT=$(python3 -c "import json; d=json.load(open('capacitor.config.json')); print(d.get('orientation','sensorLandscape'))")
+          echo "Mengatur orientasi ke: $ORIENT"
+
+          # Hapus Action Bar / Title Bar
           sed -i 's/parent="Theme.AppCompat.Light.DarkActionBar"/parent="Theme.AppCompat.DayNight.NoActionBar"/g' android/app/src/main/res/values/styles.xml
           sed -i 's/parent="Theme.MaterialComponents.DayNight.DarkActionBar"/parent="Theme.MaterialComponents.DayNight.NoActionBar"/g' android/app/src/main/res/values/styles.xml
-          
-          # Kunci orientasi ke Landscape
-          sed -i 's/android:launchMode="singleTask"/android:launchMode="singleTask" android:screenOrientation="sensorLandscape"/g' android/app/src/main/AndroidManifest.xml
+
+          # Tambah fullscreen & support layar berponi (notch) di styles.xml
+          sed -i 's/<\/style>/<item name="android:windowFullscreen">true<\/item><item name="android:windowLayoutInDisplayCutoutMode">shortEdges<\/item><\/style>/g' android/app/src/main/res/values/styles.xml
+
+          # Terapkan orientasi sesuai pilihan dari halaman web
+          sed -i "s/android:launchMode=\"singleTask\"/android:launchMode=\"singleTask\" android:screenOrientation=\"$ORIENT\"/g" android/app/src/main/AndroidManifest.xml
+
+          # Aktifkan Immersive Sticky Mode di MainActivity.java
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          python3 -c '
+          import sys
+          p = sys.argv[1]
+          with open(p, "r") as f:
+              code = f.read()
+          code = code.replace("public class MainActivity extends BridgeActivity {}", """import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              }
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      getWindow().getDecorView().setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_FULLSCREEN
+                          | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                      );
+                  }
+              }
+          }""")
+          with open(p, "w") as f:
+              f.write(code)
+          ' "$MAIN_ACT"
 
       - name: Sync Web Assets
         run: |
