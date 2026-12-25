@@ -1,8 +1,9 @@
 {
-  "appId": "com.minifire.v9",
-  "appName": "Mini Fire V91",
+  "appId": "com.bismafire.V10",
+  "appName": "Bisma FireV10",
   "webDir": "www",
   "bundledWebRuntime": false,
+  "orientation": "sensorLandscape",
   "android": {
     "allowMixedContent": true,
     "captureInput": true,
